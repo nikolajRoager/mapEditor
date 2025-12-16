@@ -7,6 +7,7 @@
 #include <SDL2/SDL_mixer.h>
 #include <filesystem>
 #include <future>
+#include <map>
 
 #include "base.h"
 #include "countryball.h"
@@ -25,501 +26,525 @@ namespace fs = std::filesystem;
 #include "tile.h"
 
 int main() {
-
-
     //The window we'll be rendering to
     SDL_Window* window=nullptr;
     //The window renderer
     SDL_Renderer* renderer=nullptr;
     TTF_Font* font=nullptr;
 
-    if( SDL_Init( SDL_INIT_VIDEO | SDL_INIT_AUDIO ) < 0 )
+    //Limited scope, ensures that textures' destructor gets called BEFORE we unload the renderer
     {
-        std::cout<<( "SDL_Init Error: " + std::string( SDL_GetError() ) )<<std::endl;
-        return 1;
-    }
 
-    SDL_SetHint( SDL_HINT_RENDER_SCALE_QUALITY, "1" );
-
-    SDL_DisplayMode DM;
-    SDL_GetCurrentDisplayMode(0, &DM);
-    int windowWidthPx = DM.w;
-    int windowHeightPx = DM.h;
-    int mouseXPx=0, mouseYPx=0;
-
-    //Everything in here is setup
-    {
-        window = SDL_CreateWindow( "I can write whatever I want here, and nobody can stop me! HA HA HA", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, windowWidthPx, windowHeightPx, SDL_WINDOW_SHOWN | SDL_WINDOW_MAXIMIZED | SDL_WINDOW_RESIZABLE);
-        if( window == nullptr) {
-            std::cout<<( "Window could not be created! SDL Error:" + std::string( SDL_GetError() ) )<<std::endl;
-            return 1;
-        }
-        //Create vsynced renderer for window
-        renderer = SDL_CreateRenderer( window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC );
-        if( renderer == nullptr)
+        if( SDL_Init( SDL_INIT_VIDEO | SDL_INIT_AUDIO ) < 0 )
         {
-            std::cout<<( "Renderer could not be created! SDL Error: "+ std::string(SDL_GetError()) )<<std::endl;
+            std::cout<<( "SDL_Init Error: " + std::string( SDL_GetError() ) )<<std::endl;
             return 1;
         }
 
-        //Initialize renderer color
-        SDL_SetRenderDrawColor( renderer, 0xFF, 0xFF, 0xFF, 0xFF );
+        SDL_SetHint( SDL_HINT_RENDER_SCALE_QUALITY, "1" );
 
-        //Initialize PNG loading
-        int imgFlags = IMG_INIT_PNG | IMG_INIT_JPG;
-        if( !( IMG_Init( imgFlags ) & imgFlags ) )
+        SDL_DisplayMode DM;
+        SDL_GetCurrentDisplayMode(0, &DM);
+        int windowWidthPx = DM.w;
+        int windowHeightPx = DM.h;
+        int mouseXPx=0, mouseYPx=0;
+
+        //Everything in here is setup
         {
-            std::cout<<( "SDL_image could not initialize! SDL Error:" + std::string( SDL_GetError() ) )<<std::endl;
-            return 1;
-        }
-
-        if( Mix_OpenAudio( 44100, MIX_DEFAULT_FORMAT, 2, 2048 ) < 0 ) {
-            std::cout<<( "SDL_mixer could not initialize! SDL Error:" + std::string( Mix_GetError() ) )<<std::endl;
-            return 1;
-        }
-
-
-        if (TTF_Init()==-1) {
-            std::cout<<( "SDL_TTF could not initialize! SDL Error:" + std::string( SDL_GetError() ) )<<std::endl;
-            return 1;
-        }
-
-        fs::path path = fs::path("assets")/"Montserrat-Regular.ttf";
-        font=TTF_OpenFont( path.string().c_str(), 24 );
-        if (font==nullptr) {
-            std::cout<<("Failed to load font Montserrat-Regular.ttf, error "+std::string(TTF_GetError())+"")<<std::endl;
-            return 1;
-        }
-
-        SDL_GetMouseState( &mouseXPx, &mouseYPx );
-    }//End of setup
-
-
-
-    //Each tile is 512x512 pixels
-    int tileSize = 512;
-    //My true grid width is 32 For a total of 16384x16384 pixels
-    int gridWidth=32;
-    double scaleExponent=0.0;
-    double maxScaleExponent=0.0;
-    double minScaleExponent=-6.0;//Must be so gridWidth=(2^(-minScaleExponent-1))
-
-
-    std::atomic<int> processedAssets = 0;
-
-    std::vector<tile> tiles;
-    std::vector<std::future<tile>> futureTiles;
-    std::vector<base> bases;
-
-    std::cout<<"Loading"<<std::endl;
-    int zoomLvl=0;
-    //Set up functions for asynchronously loading pngs
-    for (int n = 1; n <= gridWidth; n*=2) {
-        for (int x = 0; x < gridWidth/n; x++)
-            for (int y = 0; y < gridWidth/n; y++) {
-                futureTiles.push_back( std::async(std::launch::async, [=, &processedAssets] {
-                    try {
-                        std::string fileName = "tile_"+std::to_string(zoomLvl)+"_"+std::to_string(y)+"_"+std::to_string(x)+".png";
-                        tile t =tile(fileName,tileSize*x*n, tileSize*y*n, tileSize*n, tileSize*n,1.0/(2*n) ,1.0/n );
-                        ++processedAssets;
-                        return t;
-                    }
-                    catch( std::exception& e ) {
-                        ++processedAssets;//It was certainly processed, even if the outcome isn't what we wanted
-                        throw;
-                    }
-                }));
+            window = SDL_CreateWindow( "I can write whatever I want here, and nobody can stop me! HA HA HA", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, windowWidthPx, windowHeightPx, SDL_WINDOW_SHOWN | SDL_WINDOW_MAXIMIZED | SDL_WINDOW_RESIZABLE);
+            if( window == nullptr) {
+                std::cout<<( "Window could not be created! SDL Error:" + std::string( SDL_GetError() ) )<<std::endl;
+                return 1;
             }
-        zoomLvl++;
-    }
-    int totalAssets = futureTiles.size();
-
-    //A few things which are basically instant loading
-    //TODO, load these things in futures anyway
-    texwrap ballInWater(fs::path("assets")/"ballInWater.png",renderer);
-    std::vector<country> countries;
-    //TODO, detect all countries automatically
-    countries.emplace_back("Denmark",ballInWater,renderer);
-    countries.emplace_back("Norway",ballInWater,renderer);
-    countries.emplace_back("Sweden",ballInWater,renderer);
-    texwrap baseTexture(fs::path("assets")/"base.png",renderer);
-
-    int selectedCountry = 0;
-
-    texwrap uiBackground(fs::path("assets")/"ui"/"uiBackground.png",renderer);
-    texwrap uiLeftButtonTexture (fs::path("assets")/"ui"/"leftButton.png",renderer);
-    texwrap uiRightButtonTexture (fs::path("assets")/"ui"/"rightButton.png",renderer);
-    uiContainer nothingSelectedContainer(uiContainer::RIGHT,0,uiBackground);
-    nothingSelectedContainer.addTextLine("Shift+Left click to add base, right click to select",renderer,font);
-
-    std::shared_ptr<uiButton> decrementCountryButtonComponent=std::make_shared<uiButton>(uiLeftButtonTexture);
-    std::shared_ptr<uiButton> incrementCountryButtonComponent=std::make_shared<uiButton>(uiRightButtonTexture);
-    std::shared_ptr<uiTextLine> selectedCountryComponent=std::make_shared<uiTextLine>("Denmark",renderer,font);
-    std::shared_ptr<uiTexture> selectedCountryFlagComponent=std::make_shared<uiTexture>(countries[selectedCountry].getFlag());
-    {
-        std::shared_ptr<uiComponent> ownerIs=std::make_shared<uiTextLine>("Selected country: ",renderer,font);
-
-        auto ownerIsLineComponent=std::make_shared<uiListLine>(
-        std::vector<std::shared_ptr<uiComponent>>
-        {ownerIs,decrementCountryButtonComponent, selectedCountryFlagComponent,selectedCountryComponent,incrementCountryButtonComponent});
-
-        nothingSelectedContainer.addComponent(ownerIsLineComponent);
-    }
-
-    //Two bespoke futures for loading additional map data (individually slower than the tiles)
-    std::future<mapData> futureMovementPenalties=std::async(std::launch::async,[=,&processedAssets] {
-        try {
-            mapData movementPenalties("movementPenalties",tileSize*gridWidth,tileSize*gridWidth);
-            ++processedAssets;
-            return movementPenalties;
-        }
-        catch( std::exception& e ) {
-            ++processedAssets;
-            throw;
-        }
-    });
-    totalAssets++;
-    std::future<mapData> futureWatermap=std::async(std::launch::async,[=,&processedAssets] {
-        try {
-            mapData watermap("watermap",tileSize*gridWidth,tileSize*gridWidth);
-            ++processedAssets;
-            return watermap;
-        }
-        catch( std::exception& e ) {
-            ++processedAssets;
-            throw;
-        }
-    });
-    totalAssets++;
-
-    //Display a loading bar
-    int previousProcessedAssets = processedAssets;
-    texwrap processedAssetsText(std::to_string(processedAssets)+"/"+std::to_string(totalAssets),renderer,font,255,0,0);
-    while (processedAssets < totalAssets) {
-
-        //Respond to window resize events;
-        SDL_Event event;
-        while (SDL_PollEvent(&event)) {
-            if (event.type == SDL_WINDOWEVENT) {
-                switch( event.window.event ) {
-                    case SDL_WINDOWEVENT_SIZE_CHANGED:
-                        windowWidthPx = event.window.data1;
-                        windowHeightPx = event.window.data2;
-                        break;
-                    default:
-                        break;
-                }
-            }
-        }
-
-        SDL_SetRenderDrawColor(renderer, 0x00, 0x00, 0x00, 0x00);
-        SDL_RenderClear( renderer );
-
-
-
-        SDL_Rect loadingBarRect = { 0, windowHeightPx/2, (windowWidthPx*processedAssets)/totalAssets,  windowHeightPx/4};
-        SDL_SetRenderDrawColor(renderer, 0x00, 0xFF, 0x00, 0xFF);
-
-        SDL_RenderFillRect( renderer, &loadingBarRect );
-
-        if (processedAssets!=previousProcessedAssets) {
-            previousProcessedAssets = processedAssets;
-            processedAssetsText=texwrap (std::to_string(processedAssets)+"/"+std::to_string(totalAssets),renderer,font,255,0,0);
-        }
-        processedAssetsText.render(windowWidthPx/2,windowHeightPx/2,renderer);
-
-        SDL_RenderPresent( renderer );
-    }
-
-    //Collect the loaded tiles
-    for (auto& future : futureTiles)
-            try {
-                tiles.push_back(future.get());
-            }
-            catch (std::exception& e) {
-                std::cout << e.what() << std::endl;
-                tiles.clear();
-                countries.clear();
-                //Delete everything
-                {
-                    SDL_DestroyRenderer(renderer);
-                    SDL_DestroyWindow(window);
-                    TTF_CloseFont(font);
-                    TTF_Quit();
-                    IMG_Quit();
-                    SDL_Quit();
-                }
+            //Create vsynced renderer for window
+            renderer = SDL_CreateRenderer( window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC );
+            if( renderer == nullptr)
+            {
+                std::cout<<( "Renderer could not be created! SDL Error: "+ std::string(SDL_GetError()) )<<std::endl;
                 return 1;
             }
 
-    mapData movementPenalties;
-    mapData watermap;
-    try {
-        movementPenalties=futureMovementPenalties.get();
-        watermap = futureWatermap.get();
-    }
-    catch( std::exception& e ) {
-        std::cout << e.what() << std::endl;
-        tiles.clear();
-        countries.clear();
-        //Delete everything
-        {
-            SDL_DestroyRenderer(renderer);
-            SDL_DestroyWindow(window);
-            TTF_CloseFont(font);
-            TTF_Quit();
-            IMG_Quit();
-            SDL_Quit();
-        }
-        return 1;
-    }
+            //Initialize renderer color
+            SDL_SetRenderDrawColor( renderer, 0xFF, 0xFF, 0xFF, 0xFF );
 
-
-    std::cout<<"Loaded"<<std::endl;
-    double screenMinX=0, screenMinY=0;
-    double scale=1.0;
-
-    uint32_t pmillis=SDL_GetTicks();
-    bool quit = false;
-    bool leftPressed=false;
-    bool rightPressed=false;
-    bool upPressed=false;
-    bool downPressed=false;
-    bool zoomInPressed=false;
-    bool zoomOutPressed=false;
-
-    bool rightMouseDown=false;
-    bool prevRightMouseDown=false;
-    bool leftMouseDown=false;
-    bool prevLeftMouseDown=false;
-    int scroll=0;
-
-    int nReadyTiles=0;
-    texwrap readyTilesCounter("Ready tiles=0",renderer,font,255,0,0);
-
-    texwrap DEBUGText ("0",renderer,font,0,255,255);
-    int DEBUGvalue =0;
-
-    double mouseXWorld = ((mouseXPx+screenMinX)/scale);
-    double mouseYWorld = ((mouseYPx+screenMinY)/scale);
-
-
-    while (!quit) {
-        unsigned int millis = SDL_GetTicks();
-        SDL_Event event;
-        while (SDL_PollEvent(&event)) {
-            if (event.type == SDL_QUIT) {
-                quit = true;
+            //Initialize PNG loading
+            int imgFlags = IMG_INIT_PNG | IMG_INIT_JPG;
+            if( !( IMG_Init( imgFlags ) & imgFlags ) )
+            {
+                std::cout<<( "SDL_image could not initialize! SDL Error:" + std::string( SDL_GetError() ) )<<std::endl;
+                return 1;
             }
-            if (event.type == SDL_WINDOWEVENT) {
-                switch( event.window.event ) {
-                    case SDL_WINDOWEVENT_SIZE_CHANGED:
-                        windowWidthPx = event.window.data1;
-                        windowHeightPx = event.window.data2;
-                        break;
-                    default:
-                        break;
+
+            if( Mix_OpenAudio( 44100, MIX_DEFAULT_FORMAT, 2, 2048 ) < 0 ) {
+                std::cout<<( "SDL_mixer could not initialize! SDL Error:" + std::string( Mix_GetError() ) )<<std::endl;
+                return 1;
+            }
+
+
+            if (TTF_Init()==-1) {
+                std::cout<<( "SDL_TTF could not initialize! SDL Error:" + std::string( SDL_GetError() ) )<<std::endl;
+                return 1;
+            }
+
+            fs::path path = fs::path("assets")/"Montserrat-Regular.ttf";
+            font=TTF_OpenFont( path.string().c_str(), 24 );
+            if (font==nullptr) {
+                std::cout<<("Failed to load font Montserrat-Regular.ttf, error "+std::string(TTF_GetError())+"")<<std::endl;
+                return 1;
+            }
+
+            SDL_GetMouseState( &mouseXPx, &mouseYPx );
+        }//End of setup
+
+
+
+        //Each tile is 512x512 pixels
+        int tileSize = 512;
+        //My true grid width is 32 For a total of 16384x16384 pixels
+        int gridWidth=32;
+        double scaleExponent=0.0;
+        double maxScaleExponent=0.0;
+        double minScaleExponent=-6.0;//Must be so gridWidth=(2^(-minScaleExponent-1))
+
+
+        std::atomic<int> processedAssets = 0;
+
+        std::vector<tile> tiles;
+        std::vector<std::future<tile>> futureTiles;
+        std::vector<base> bases;
+
+        std::cout<<"Loading"<<std::endl;
+        int zoomLvl=0;
+        //Set up functions for asynchronously loading pngs
+        for (int n = 1; n <= gridWidth; n*=2) {
+            for (int x = 0; x < gridWidth/n; x++)
+                for (int y = 0; y < gridWidth/n; y++) {
+                    futureTiles.push_back( std::async(std::launch::async, [=, &processedAssets] {
+                        try {
+                            std::string fileName = "tile_"+std::to_string(zoomLvl)+"_"+std::to_string(y)+"_"+std::to_string(x)+".png";
+                            tile t =tile(fileName,tileSize*x*n, tileSize*y*n, tileSize*n, tileSize*n,1.0/(2*n) ,1.0/n );
+                            ++processedAssets;
+                            return t;
+                        }
+                        catch( std::exception& e ) {
+                            ++processedAssets;//It was certainly processed, even if the outcome isn't what we wanted
+                            throw;
+                        }
+                    }));
+                }
+            zoomLvl++;
+        }
+        int totalAssets = futureTiles.size();
+
+        //A few things which are basically instant loading
+        //TODO, load these things in futures anyway
+        texwrap ballInWater(fs::path("assets")/"ballInWater.png",renderer);
+        std::vector<country> countries;
+        //TODO, detect all countries automatically
+        countries.emplace_back("Denmark",ballInWater,renderer);
+        countries.emplace_back("Norway",ballInWater,renderer);
+        countries.emplace_back("Sweden",ballInWater,renderer);
+        texwrap baseTexture(fs::path("assets")/"base.png",renderer);
+
+        int selectedCountry = 0;
+
+        texwrap uiBackground(fs::path("assets")/"ui"/"uiBackground.png",renderer);
+        texwrap uiLeftButtonTexture (fs::path("assets")/"ui"/"leftButton.png",renderer);
+        texwrap uiRightButtonTexture (fs::path("assets")/"ui"/"rightButton.png",renderer);
+        uiContainer nothingSelectedContainer(uiContainer::RIGHT,0,uiBackground);
+        nothingSelectedContainer.addTextLine("Shift+Left click to add base, right click to select",renderer,font);
+
+        std::shared_ptr<uiButton> decrementCountryButtonComponent=std::make_shared<uiButton>(uiLeftButtonTexture);
+        std::shared_ptr<uiButton> incrementCountryButtonComponent=std::make_shared<uiButton>(uiRightButtonTexture);
+        std::shared_ptr<uiTextLine> selectedCountryComponent=std::make_shared<uiTextLine>("Denmark",renderer,font);
+        std::shared_ptr<uiTexture> selectedCountryFlagComponent=std::make_shared<uiTexture>(countries[selectedCountry].getFlag());
+        {
+            std::shared_ptr<uiComponent> ownerIs=std::make_shared<uiTextLine>("Selected country: ",renderer,font);
+
+            auto ownerIsLineComponent=std::make_shared<uiListLine>(
+            std::vector<std::shared_ptr<uiComponent>>
+            {ownerIs,decrementCountryButtonComponent, selectedCountryFlagComponent,selectedCountryComponent,incrementCountryButtonComponent});
+
+            nothingSelectedContainer.addComponent(ownerIsLineComponent);
+        }
+
+        //Two bespoke futures for loading additional map data (individually slower than the tiles)
+        std::future<mapData> futureMovementPenalties=std::async(std::launch::async,[=,&processedAssets] {
+            try {
+                mapData movementPenalties("movementPenalties",tileSize*gridWidth,tileSize*gridWidth);
+                ++processedAssets;
+                return movementPenalties;
+            }
+            catch( std::exception& e ) {
+                ++processedAssets;
+                throw;
+            }
+        });
+        totalAssets++;
+        std::future<mapData> futureWatermap=std::async(std::launch::async,[=,&processedAssets] {
+            try {
+                mapData watermap("watermap",tileSize*gridWidth,tileSize*gridWidth);
+                ++processedAssets;
+                return watermap;
+            }
+            catch( std::exception& e ) {
+                ++processedAssets;
+                throw;
+            }
+        });
+        totalAssets++;
+
+        //Display a loading bar
+        int previousProcessedAssets = processedAssets;
+        texwrap processedAssetsText(std::to_string(processedAssets)+"/"+std::to_string(totalAssets),renderer,font,255,0,0);
+        while (processedAssets < totalAssets) {
+
+            //Respond to window resize events;
+            SDL_Event event;
+            while (SDL_PollEvent(&event)) {
+                if (event.type == SDL_WINDOWEVENT) {
+                    switch( event.window.event ) {
+                        case SDL_WINDOWEVENT_SIZE_CHANGED:
+                            windowWidthPx = event.window.data1;
+                            windowHeightPx = event.window.data2;
+                            break;
+                        default:
+                            break;
+                    }
                 }
             }
-            if (event.type == SDL_MOUSEWHEEL) {
-                scroll=event.wheel.y;
-            }
-            if (event.type == SDL_MOUSEMOTION) {
-                SDL_GetMouseState( &mouseXPx, &mouseYPx );
 
+            SDL_SetRenderDrawColor(renderer, 0x00, 0x00, 0x00, 0x00);
+            SDL_RenderClear( renderer );
+
+
+
+            SDL_Rect loadingBarRect = { 0, windowHeightPx/2, (windowWidthPx*processedAssets)/totalAssets,  windowHeightPx/4};
+            SDL_SetRenderDrawColor(renderer, 0x00, 0xFF, 0x00, 0xFF);
+
+            SDL_RenderFillRect( renderer, &loadingBarRect );
+
+            if (processedAssets!=previousProcessedAssets) {
+                previousProcessedAssets = processedAssets;
+                processedAssetsText=texwrap (std::to_string(processedAssets)+"/"+std::to_string(totalAssets),renderer,font,255,0,0);
+            }
+            processedAssetsText.render(windowWidthPx/2,windowHeightPx/2,renderer);
+
+            SDL_RenderPresent( renderer );
+        }
+
+        //Collect the loaded tiles
+        for (auto& future : futureTiles)
+            try {
+                tiles.push_back(future.get());
+            }
+        catch (std::exception& e) {
+            std::cout << e.what() << std::endl;
+            tiles.clear();
+            countries.clear();
+
+            ballInWater.clear();
+            baseTexture.clear();
+            uiBackground.clear();
+            uiLeftButtonTexture.clear();
+            uiRightButtonTexture.clear();
+            processedAssetsText.clear();
+
+            //Delete everything
+            {
+                SDL_DestroyRenderer(renderer);
+                SDL_DestroyWindow(window);
+                TTF_CloseFont(font);
+                TTF_Quit();
+                IMG_Quit();
+                SDL_Quit();
+            }
+            return 1;
+        }
+
+        mapData movementPenalties;
+        mapData watermap;
+        try {
+            movementPenalties=futureMovementPenalties.get();
+            watermap = futureWatermap.get();
+        }
+        catch( std::exception& e ) {
+            std::cout << e.what() << std::endl;
+            tiles.clear();
+            countries.clear();
+            //Delete everything
+            {
+                SDL_DestroyRenderer(renderer);
+                SDL_DestroyWindow(window);
+                TTF_CloseFont(font);
+                TTF_Quit();
+                IMG_Quit();
+                SDL_Quit();
+            }
+            return 1;
+        }
+
+
+        std::cout<<"Loaded"<<std::endl;
+        double screenMinX=0, screenMinY=0;
+        double scale=1.0;
+
+        uint32_t pmillis=SDL_GetTicks();
+        bool quit = false;
+        bool leftPressed=false;
+        bool rightPressed=false;
+        bool upPressed=false;
+        bool downPressed=false;
+        bool zoomInPressed=false;
+        bool zoomOutPressed=false;
+
+        bool rightMouseDown=false;
+        bool prevRightMouseDown=false;
+        bool leftMouseDown=false;
+        bool prevLeftMouseDown=false;
+
+        bool shiftPressed=false;
+
+        int scroll=0;
+
+        int nReadyTiles=0;
+        texwrap readyTilesCounter("Ready tiles=0",renderer,font,255,0,0);
+
+        texwrap DEBUGText ("0",renderer,font,0,255,255);
+        int DEBUGvalue =0;
+
+        double mouseXWorld = ((mouseXPx+screenMinX)/scale);
+        double mouseYWorld = ((mouseYPx+screenMinY)/scale);
+
+
+        while (!quit) {
+            unsigned int millis = SDL_GetTicks();
+            SDL_Event event;
+            while (SDL_PollEvent(&event)) {
+                if (event.type == SDL_QUIT) {
+                    quit = true;
+                }
+                if (event.type == SDL_WINDOWEVENT) {
+                    switch( event.window.event ) {
+                        case SDL_WINDOWEVENT_SIZE_CHANGED:
+                            windowWidthPx = event.window.data1;
+                            windowHeightPx = event.window.data2;
+                            break;
+                        default:
+                            break;
+                    }
+                }
+                if (event.type == SDL_MOUSEWHEEL) {
+                    scroll=event.wheel.y;
+                }
+                if (event.type == SDL_MOUSEMOTION) {
+                    SDL_GetMouseState( &mouseXPx, &mouseYPx );
+
+                    mouseXWorld = ((mouseXPx+screenMinX)/scale);
+                    mouseYWorld = ((mouseYPx+screenMinY)/scale);
+
+                }
+                if (event.type == SDL_MOUSEBUTTONDOWN) {
+                    if (event.button.button == SDL_BUTTON_LEFT) {
+                        leftMouseDown=true;
+                    }
+                    else if (event.button.button == SDL_BUTTON_RIGHT) {
+                        rightMouseDown=true;
+                    }
+                }
+                if (event.type == SDL_MOUSEBUTTONUP) {
+                    if (event.button.button == SDL_BUTTON_LEFT) {
+                        leftMouseDown=false;
+                    }
+                    else if (event.button.button == SDL_BUTTON_RIGHT) {
+                        rightMouseDown=false;
+                    }
+                }
+                if (event.type == SDL_KEYDOWN) {
+                    if (event.key.keysym.sym == SDLK_LEFT) {
+                        leftPressed=true;
+                    }
+                    if (event.key.keysym.sym == SDLK_RIGHT) {
+                        rightPressed=true;
+                    }
+                    if (event.key.keysym.sym == SDLK_UP) {
+                        upPressed=true;
+                    }
+                    if (event.key.keysym.sym == SDLK_DOWN) {
+                        downPressed=true;
+                    }
+                    if (event.key.keysym.sym == SDLK_z) {
+                        zoomInPressed=true;
+                    }
+                    if (event.key.keysym.sym == SDLK_x) {
+                        zoomOutPressed=true;
+                    }
+                }
+                if (event.type == SDL_KEYUP) {
+                    if (event.key.keysym.sym == SDLK_LEFT) {
+                        leftPressed=false;
+                    }
+                    if (event.key.keysym.sym == SDLK_RIGHT) {
+                        rightPressed=false;
+                    }
+                    if (event.key.keysym.sym == SDLK_UP) {
+                        upPressed=false;
+                    }
+                    if (event.key.keysym.sym == SDLK_DOWN) {
+                        downPressed=false;
+                    }
+                    if (event.key.keysym.sym == SDLK_z) {
+                        zoomInPressed=false;
+                    }
+                    if (event.key.keysym.sym == SDLK_x) {
+                        zoomOutPressed=false;
+                    }
+                }
+            }
+            SDL_Keymod modState = SDL_GetModState();
+            if (modState & KMOD_SHIFT)
+                shiftPressed=true;
+            else
+                shiftPressed=false;
+
+            if (leftPressed) {
+                screenMinX-=(millis-pmillis);
                 mouseXWorld = ((mouseXPx+screenMinX)/scale);
                 mouseYWorld = ((mouseYPx+screenMinY)/scale);
-
             }
-            if (event.type == SDL_MOUSEBUTTONDOWN) {
-                if (event.button.button == SDL_BUTTON_LEFT) {
-                    leftMouseDown=true;
-                }
-                else if (event.button.button == SDL_BUTTON_RIGHT) {
-                    rightMouseDown=true;
-                }
+            if (rightPressed) {
+                screenMinX+=(millis-pmillis);
+                mouseXWorld = ((mouseXPx+screenMinX)/scale);
+                mouseYWorld = ((mouseYPx+screenMinY)/scale);
             }
-            if (event.type == SDL_MOUSEBUTTONUP) {
-                if (event.button.button == SDL_BUTTON_LEFT) {
-                    leftMouseDown=false;
-                }
-                else if (event.button.button == SDL_BUTTON_RIGHT) {
-                    rightMouseDown=false;
-                }
+            if (upPressed) {
+                screenMinY-=(millis-pmillis);
+                mouseXWorld = ((mouseXPx+screenMinX)/scale);
+                mouseYWorld = ((mouseYPx+screenMinY)/scale);
             }
-            if (event.type == SDL_KEYDOWN) {
-                if (event.key.keysym.sym == SDLK_LEFT) {
-                    leftPressed=true;
-                }
-                if (event.key.keysym.sym == SDLK_RIGHT) {
-                    rightPressed=true;
-                }
-                if (event.key.keysym.sym == SDLK_UP) {
-                    upPressed=true;
-                }
-                if (event.key.keysym.sym == SDLK_DOWN) {
-                    downPressed=true;
-                }
-                if (event.key.keysym.sym == SDLK_z) {
-                    zoomInPressed=true;
-                }
-                if (event.key.keysym.sym == SDLK_x) {
-                    zoomOutPressed=true;
-                }
+            if (downPressed) {
+                screenMinY+=(millis-pmillis);
+                mouseXWorld = ((mouseXPx+screenMinX)/scale);
+                mouseYWorld = ((mouseYPx+screenMinY)/scale);
             }
-            if (event.type == SDL_KEYUP) {
-                if (event.key.keysym.sym == SDLK_LEFT) {
-                    leftPressed=false;
-                }
-                if (event.key.keysym.sym == SDLK_RIGHT) {
-                    rightPressed=false;
-                }
-                if (event.key.keysym.sym == SDLK_UP) {
-                    upPressed=false;
-                }
-                if (event.key.keysym.sym == SDLK_DOWN) {
-                    downPressed=false;
-                }
-                if (event.key.keysym.sym == SDLK_z) {
-                    zoomInPressed=false;
-                }
-                if (event.key.keysym.sym == SDLK_x) {
-                    zoomOutPressed=false;
-                }
+            if (zoomInPressed) {
+                scaleExponent+=(millis-pmillis)*0.001;
+                scaleExponent=scaleExponent>maxScaleExponent?maxScaleExponent:scaleExponent;
+
+                //The following relation exists:
+                //xScreen = xWorld*scale-screenMinX;
+                //And we want the centre of the screen to stay fixed, i.e. xWorld should be unchanged for
+                //windowWidthPx/2= xWorld*scale-screenMinX;
+                //So
+                double centreXWorld = ((windowWidthPx/2.0+screenMinX)/scale);
+                //And
+                double centreYWorld = ((windowHeightPx/2.0+screenMinY)/scale);
+                scale = std::pow(2.0,scaleExponent);
+
+                //Now we still want
+                //windowWidthPx/2= xWorld*scale-screenMinX;
+                //So
+                screenMinX= centreXWorld*scale-windowWidthPx/2.0;
+                screenMinY= centreYWorld*scale-windowHeightPx/2.0;
+                mouseXWorld = ((mouseXPx+screenMinX)/scale);
+                mouseYWorld = ((mouseYPx+screenMinY)/scale);
             }
+            if (zoomOutPressed) {
+                scaleExponent-=(millis-pmillis)*0.001;
+                scaleExponent=scaleExponent<minScaleExponent?minScaleExponent:scaleExponent;
+                //The following relation exists:
+                //xScreen = xWorld*scale-screenMinX;
+                //And we want the centre of the screen to stay fixed, i.e. xWorld should be unchanged for
+                //windowWidthPx/2= xWorld*scale-screenMinX;
+                //So
+                double centreXWorld = ((windowWidthPx/2.0+screenMinX)/scale);
+                //And
+                double centreYWorld = ((windowHeightPx/2.0+screenMinY)/scale);
+                scale = std::pow(2.0,scaleExponent);
+                //Now we still want
+                //windowWidthPx/2= xWorld*scale-screenMinX;
+                //So
+                screenMinX= centreXWorld*scale-windowWidthPx/2.0;
+                screenMinY= centreYWorld*scale-windowHeightPx/2.0;
+                mouseXWorld = ((mouseXPx+screenMinX)/scale);
+                mouseYWorld = ((mouseYPx+screenMinY)/scale);
+            }
+
+            if (leftMouseDown && !prevLeftMouseDown && shiftPressed) {
+                //TODO, should only add new bases in base-add mode
+                bases.emplace_back(selectedCountry,mouseXWorld,mouseYWorld);
+            }
+
+
+            //Update which tiles are ready
+            //Only update the displayed number of ready tiles if it changes
+            int thisNReadyTiles=0;
+            for (tile& tile : tiles) {
+                tile.update(screenMinX,screenMinX+windowWidthPx,screenMinY,screenMinY+windowHeightPx,scale,renderer);
+                thisNReadyTiles+= tile.isReady() ? 1 : 0;
+            }
+            if (thisNReadyTiles!=nReadyTiles) {
+                nReadyTiles=thisNReadyTiles;
+                readyTilesCounter=texwrap ("Ready tiles="+std::to_string(nReadyTiles),renderer,font,255,0,0);
+            }
+
+            nothingSelectedContainer.update(mouseXPx,mouseYPx,windowWidthPx,windowHeightPx,leftMouseDown && !prevLeftMouseDown,rightMouseDown && !prevRightMouseDown);
+
+            if (decrementCountryButtonComponent->getIsClicked()) {
+                if (selectedCountry==0)
+                    selectedCountry=countries.size()-1;
+                else
+                    selectedCountry--;
+                selectedCountryFlagComponent->setTexture(countries[selectedCountry].getFlag());
+                selectedCountryComponent->setText(countries[selectedCountry].getName(),renderer,font);
+            }
+            if (incrementCountryButtonComponent->getIsClicked()) {
+                selectedCountry=(selectedCountry+1) % countries.size();
+                selectedCountryFlagComponent->setTexture(countries[selectedCountry].getFlag());
+                selectedCountryComponent->setText(countries[selectedCountry].getName(),renderer,font);
+            }
+
+            SDL_SetRenderDrawColor(renderer, 0x00, 0x00, 0x00, 0x00);
+            SDL_RenderClear( renderer );
+
+            for (const tile& tile : tiles) {
+                tile.draw(screenMinX,screenMinY,scale,renderer);
+            }
+
+            for (const base& base : bases) {
+                base.display(baseTexture,countries,screenMinX,screenMinY,scale,renderer);
+            }
+
+
+            //TODO: only when nothing is selected
+            nothingSelectedContainer.display(renderer,windowWidthPx,windowHeightPx);
+
+
+            readyTilesCounter.render(0,0,renderer);
+
+            SDL_RenderPresent( renderer );
+
+            pmillis=millis;
+
+            prevLeftMouseDown=leftMouseDown;
+            prevRightMouseDown=rightMouseDown;
         }
 
-        if (leftPressed) {
-            screenMinX-=(millis-pmillis);
-            mouseXWorld = ((mouseXPx+screenMinX)/scale);
-            mouseYWorld = ((mouseYPx+screenMinY)/scale);
-        }
-        if (rightPressed) {
-            screenMinX+=(millis-pmillis);
-            mouseXWorld = ((mouseXPx+screenMinX)/scale);
-            mouseYWorld = ((mouseYPx+screenMinY)/scale);
-        }
-        if (upPressed) {
-            screenMinY-=(millis-pmillis);
-            mouseXWorld = ((mouseXPx+screenMinX)/scale);
-            mouseYWorld = ((mouseYPx+screenMinY)/scale);
-        }
-        if (downPressed) {
-            screenMinY+=(millis-pmillis);
-            mouseXWorld = ((mouseXPx+screenMinX)/scale);
-            mouseYWorld = ((mouseYPx+screenMinY)/scale);
-        }
-        if (zoomInPressed) {
-            scaleExponent+=(millis-pmillis)*0.001;
-            scaleExponent=scaleExponent>maxScaleExponent?maxScaleExponent:scaleExponent;
+        std::cout<<"Freeing data"<<std::endl;
+        //We need the tile destructor (unloads loaded textures) to be called before we delete the renderer
+        tiles.clear();
+        countries.clear();
 
-            //The following relation exists:
-            //xScreen = xWorld*scale-screenMinX;
-            //And we want the centre of the screen to stay fixed, i.e. xWorld should be unchanged for
-            //windowWidthPx/2= xWorld*scale-screenMinX;
-            //So
-            double centreXWorld = ((windowWidthPx/2.0+screenMinX)/scale);
-            //And
-            double centreYWorld = ((windowHeightPx/2.0+screenMinY)/scale);
-            scale = std::pow(2.0,scaleExponent);
-
-            //Now we still want
-            //windowWidthPx/2= xWorld*scale-screenMinX;
-            //So
-            screenMinX= centreXWorld*scale-windowWidthPx/2.0;
-            screenMinY= centreYWorld*scale-windowHeightPx/2.0;
-            mouseXWorld = ((mouseXPx+screenMinX)/scale);
-            mouseYWorld = ((mouseYPx+screenMinY)/scale);
-        }
-        if (zoomOutPressed) {
-            scaleExponent-=(millis-pmillis)*0.001;
-            scaleExponent=scaleExponent<minScaleExponent?minScaleExponent:scaleExponent;
-            //The following relation exists:
-            //xScreen = xWorld*scale-screenMinX;
-            //And we want the centre of the screen to stay fixed, i.e. xWorld should be unchanged for
-            //windowWidthPx/2= xWorld*scale-screenMinX;
-            //So
-            double centreXWorld = ((windowWidthPx/2.0+screenMinX)/scale);
-            //And
-            double centreYWorld = ((windowHeightPx/2.0+screenMinY)/scale);
-            scale = std::pow(2.0,scaleExponent);
-            //Now we still want
-            //windowWidthPx/2= xWorld*scale-screenMinX;
-            //So
-            screenMinX= centreXWorld*scale-windowWidthPx/2.0;
-            screenMinY= centreYWorld*scale-windowHeightPx/2.0;
-            mouseXWorld = ((mouseXPx+screenMinX)/scale);
-            mouseYWorld = ((mouseYPx+screenMinY)/scale);
-        }
-
-        if (leftMouseDown && !prevLeftMouseDown) {
-            //TODO, should only add new bases in base-add mode
-            //bases.emplace_back(selectedCountry,mouseXWorld,mouseYWorld);
-        }
-
-
-        //Update which tiles are ready
-        //Only update the displayed number of ready tiles if it changes
-        int thisNReadyTiles=0;
-        for (tile& tile : tiles) {
-            tile.update(screenMinX,screenMinX+windowWidthPx,screenMinY,screenMinY+windowHeightPx,scale,renderer);
-            thisNReadyTiles+= tile.isReady() ? 1 : 0;
-        }
-        if (thisNReadyTiles!=nReadyTiles) {
-            nReadyTiles=thisNReadyTiles;
-            readyTilesCounter=texwrap ("Ready tiles="+std::to_string(nReadyTiles),renderer,font,255,0,0);
-        }
-
-        nothingSelectedContainer.update(mouseXPx,mouseYPx,windowWidthPx,windowHeightPx,leftMouseDown && !prevLeftMouseDown,rightMouseDown && !prevRightMouseDown);
-
-        if (decrementCountryButtonComponent->getIsClicked()) {
-            if (selectedCountry==0)
-                selectedCountry=countries.size()-1;
-            else
-                selectedCountry--;
-            selectedCountryFlagComponent->setTexture(countries[selectedCountry].getFlag());
-            selectedCountryComponent->setText(countries[selectedCountry].getName(),renderer,font);
-        }
-        if (incrementCountryButtonComponent->getIsClicked()) {
-            selectedCountry=(selectedCountry+1) % countries.size();
-            selectedCountryFlagComponent->setTexture(countries[selectedCountry].getFlag());
-            selectedCountryComponent->setText(countries[selectedCountry].getName(),renderer,font);
-        }
-
-        SDL_SetRenderDrawColor(renderer, 0x00, 0x00, 0x00, 0x00);
-        SDL_RenderClear( renderer );
-
-        for (const tile& tile : tiles) {
-            tile.draw(screenMinX,screenMinY,scale,renderer);
-        }
-
-        for (const base& base : bases) {
-            base.display(baseTexture,countries,screenMinX,screenMinY,scale,renderer);
-        }
-
-
-        //TODO: only when nothing is selected
-        nothingSelectedContainer.display(renderer,windowWidthPx,windowHeightPx);
-
-
-        readyTilesCounter.render(0,0,renderer);
-
-        SDL_RenderPresent( renderer );
-
-        pmillis=millis;
-
-        prevLeftMouseDown=leftMouseDown;
-        prevRightMouseDown=rightMouseDown;
-    }
-
-    std::cout<<"Freeing data"<<std::endl;
-    //We need the tile destructor (unloads loaded textures) to be called before we delete the renderer
-    tiles.clear();
-    countries.clear();
-
-    std::cout<<"Freeing renderer"<<std::endl;
+        ballInWater.clear();
+        baseTexture.clear();
+        uiBackground.clear();
+        uiLeftButtonTexture.clear();
+        uiRightButtonTexture.clear();
+        processedAssetsText.clear();
+    }//Ending the scope makes all textures unloaded... I already just unloaded them, but you can never be too safe
     //Delete everything
     {
+        std::cout<<"Freeing renderer"<<std::endl;
         SDL_DestroyRenderer(renderer);
         SDL_DestroyWindow(window);
         TTF_CloseFont(font);

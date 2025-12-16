@@ -27,6 +27,7 @@ public:
     texwrap(texwrap&& tex) noexcept ;
     texwrap& operator=(texwrap&& other) noexcept ;
     ~texwrap();
+    void clear();
 
 
     void render(double x, double y, SDL_Renderer* renderer,  double scale=1.0, bool centerX=false, bool belowY=false,  bool flip=false, unsigned int frames=1, unsigned int frame=0) const;
