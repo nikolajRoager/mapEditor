@@ -3,15 +3,15 @@ Day 0 15-12-2025, workload 6 hours
 
 Plan
 ----
-We need to at least be able to add and display bases, with the right colour and maybe with a flag
+We need to at least be able to add and display bases, with the right colour and maybe with a flag, Done
 
-Add option to select base by right-clicking (add highlight to base)
+Add option to select base by right-clicking (add highlight to base), Done
 
-Start working on the architecture of the UI
+Start working on the architecture of the UI, Done
 
-Load a selection of countries in Europe and North Africa, and the middle east
+Load a selection of countries in Europe and North Africa, and the middle east, Done
 
-Try to add: uiTexture, uiTextline, uiLineList, maybe add uiButton
+Try to add: uiTexture, uiTextline, uiLineList, maybe add uiButton, Done
 
 Work
 ----
@@ -28,12 +28,16 @@ day 1 16-13-2025
 
 plan
 ----
-Add the option to create bases with shift+click
+Get working on windows, Done, I also had to fixe the texture unloading issue
 
-Select bases with right-click and open up another menu (goes into edit base mode).
+Add the option to create bases with shift+click, Done
 
-Edit base income, ownership, and have option to delete base.
+Select bases with right-click and open up another menu (goes into edit base mode). Done
 
-Have option to name bases and provinces, that might be difficult
+Edit base income, ownership, and have option to delete base. Done
 
-Consider how to get cores to work, maybe there should only be one core owner
+Have option to name bases and provinces, that might be difficult, Done, that was easy.
+
+Consider how to get cores to work, maybe there should only be one core owner. 
+
+Add a whole bunch new countries and automatic country loading

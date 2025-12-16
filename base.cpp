@@ -4,12 +4,14 @@
 
 #include "base.h"
 
-base::base(int _owner, double _x, double _y) {
+base::base(int _owner, const std::string &_name, const std::string &_provinceName, double _x, double _y) {
     owner = _owner;
     x = _x;
     y = _y;
     income = 10;
-    cores.insert(owner);
+    core=owner;
+    name = _name;
+    provinceName = _provinceName;
 }
 
 void base::display(const texwrap &baseTexture, const std::vector<country> &countries, double screenMinX, double screenMinY, double scale, SDL_Renderer *renderer) const {
@@ -19,3 +21,10 @@ void base::display(const texwrap &baseTexture, const std::vector<country> &count
     baseTexture.render(xScreen,yScreen,countries[owner].getRed(),countries[owner].getGreen(),countries[owner].getBlue(), renderer,scale,true,true);
 }
 
+bool base::isSelected (const texwrap& baseTexture, int mouseX, int mouseY,int screenMinX, int screenMinY, double scale) const {
+
+    int xScreen = x*scale-screenMinX;
+    int yScreen = y*scale-screenMinY;
+
+    return (mouseX>xScreen-baseTexture.getWidth()/2 && mouseX<xScreen+baseTexture.getWidth()/2 && mouseY<yScreen && mouseY>yScreen-baseTexture.getHeight());
+}

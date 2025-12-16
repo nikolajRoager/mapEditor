@@ -22,7 +22,9 @@ public:
 
     void update(int mouseX, int mouseY,int windowWidth, int windowHeight, bool leftMouseClick, bool rightMouseClick);
 
+    [[nodiscard]] bool getIsMouseOver() const {return isMouseOver;}
 private:
+    bool isMouseOver;
 
     void recalcWidthHeight();
 

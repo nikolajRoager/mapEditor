@@ -147,25 +147,80 @@ int main() {
         texwrap baseTexture(fs::path("assets")/"base.png",renderer);
 
         int selectedCountry = 0;
+        //By default, nothing is selected
+        int selectedBase = -1;
 
         texwrap uiBackground(fs::path("assets")/"ui"/"uiBackground.png",renderer);
         texwrap uiLeftButtonTexture (fs::path("assets")/"ui"/"leftButton.png",renderer);
         texwrap uiRightButtonTexture (fs::path("assets")/"ui"/"rightButton.png",renderer);
+        texwrap uiEditButtonTexture(fs::path("assets")/"ui"/"editButton.png",renderer);
+
+        //The font doesn't support the Euro symbol, and I want to make it stand out
+        texwrap euroTexture (fs::path("assets")/"euro.png",renderer);
+
         uiContainer nothingSelectedContainer(uiContainer::RIGHT,0,uiBackground);
         nothingSelectedContainer.addTextLine("Shift+Left click to add base, right click to select",renderer,font);
 
         std::shared_ptr<uiButton> decrementCountryButtonComponent=std::make_shared<uiButton>(uiLeftButtonTexture);
         std::shared_ptr<uiButton> incrementCountryButtonComponent=std::make_shared<uiButton>(uiRightButtonTexture);
-        std::shared_ptr<uiTextLine> selectedCountryComponent=std::make_shared<uiTextLine>("Denmark",renderer,font);
+        std::shared_ptr<uiTextLine> selectedCountryNameComponent=std::make_shared<uiTextLine>("Denmark",renderer,font);
         std::shared_ptr<uiTexture> selectedCountryFlagComponent=std::make_shared<uiTexture>(countries[selectedCountry].getFlag());
         {
             std::shared_ptr<uiComponent> ownerIs=std::make_shared<uiTextLine>("Selected country: ",renderer,font);
 
             auto ownerIsLineComponent=std::make_shared<uiListLine>(
             std::vector<std::shared_ptr<uiComponent>>
-            {ownerIs,decrementCountryButtonComponent, selectedCountryFlagComponent,selectedCountryComponent,incrementCountryButtonComponent});
+            {ownerIs,decrementCountryButtonComponent, selectedCountryFlagComponent,selectedCountryNameComponent,incrementCountryButtonComponent});
 
             nothingSelectedContainer.addComponent(ownerIsLineComponent);
+        }
+
+        uiContainer editCityContainer(uiContainer::RIGHT,0,uiBackground);
+        editCityContainer.addTextLine("Selected base",renderer,font);
+        std::shared_ptr<uiTextLine> selectedBaseNameComponent=std::make_shared<uiTextLine>("null",renderer,font);
+        std::shared_ptr<uiTextLine> selectedBaseProvinceNameComponent=std::make_shared<uiTextLine>("null",renderer,font);
+
+        std::shared_ptr<uiButton> selectedBaseNameEditButtonComponent=std::make_shared<uiButton>(uiEditButtonTexture);
+        std::shared_ptr<uiButton> selectedBaseProvinceNameEditButtonComponent=std::make_shared<uiButton>(uiEditButtonTexture);
+
+        std::shared_ptr<uiTextLine> selectedBaseProvinceIncomeEurosComponent=std::make_shared<uiTextLine>("null",renderer,font);
+        std::shared_ptr<uiTexture> selectedBaseOwnerFlagComponent=std::make_shared<uiTexture>(countries[selectedCountry].getFlag());
+        std::shared_ptr<uiTexture> selectedBaseCoreFlagComponent=std::make_shared<uiTexture>(countries[selectedCountry].getFlag());
+        std::shared_ptr<uiTextLine> selectedBaseOwnerNameComponent=std::make_shared<uiTextLine>("null",renderer,font);
+        std::shared_ptr<uiTextLine> selectedBaseCoreNameComponent=std::make_shared<uiTextLine>("null",renderer,font);
+
+        {
+            std::shared_ptr<uiComponent> baseNameIs = std::make_shared<uiTextLine>("Base name: ",renderer,font);
+            auto baseNameLine=std::make_shared<uiListLine>(
+            std::vector<std::shared_ptr<uiComponent>>
+            {baseNameIs,selectedBaseNameComponent,selectedBaseNameEditButtonComponent});
+            editCityContainer.addComponent(baseNameLine);
+
+            std::shared_ptr<uiComponent> provinceNameIs = std::make_shared<uiTextLine>("Province name: ",renderer,font);
+            auto provinceNameLine=std::make_shared<uiListLine>(
+            std::vector<std::shared_ptr<uiComponent>>
+            {provinceNameIs,selectedBaseProvinceNameComponent,selectedBaseProvinceNameEditButtonComponent});
+            editCityContainer.addComponent(provinceNameLine);
+
+            std::shared_ptr<uiComponent> provinceIncome=std::make_shared<uiTextLine>("Province income: ",renderer,font);
+            std::shared_ptr<uiComponent> euroTextureComponent=std::make_shared<uiTexture>(euroTexture);
+            auto provinceIncomeLine=std::make_shared<uiListLine>(
+            std::vector<std::shared_ptr<uiComponent>>
+            {provinceIncome,euroTextureComponent,selectedBaseProvinceIncomeEurosComponent});
+            editCityContainer.addComponent(provinceIncomeLine);
+
+
+            std::shared_ptr<uiComponent> ownerIs=std::make_shared<uiTextLine>("Owner: ",renderer,font);
+            auto ownerIsLineComponent=std::make_shared<uiListLine>(
+            std::vector<std::shared_ptr<uiComponent>>
+            {ownerIs,selectedBaseOwnerFlagComponent,selectedBaseOwnerNameComponent});
+            editCityContainer.addComponent(ownerIsLineComponent);
+
+            std::shared_ptr<uiComponent> coreIs=std::make_shared<uiTextLine>("Core: ",renderer,font);
+            auto coreIsLineComponent=std::make_shared<uiListLine>(
+            std::vector<std::shared_ptr<uiComponent>>
+            {coreIs,selectedBaseCoreFlagComponent,selectedBaseCoreNameComponent});
+            editCityContainer.addComponent(coreIsLineComponent);
         }
 
         //Two bespoke futures for loading additional map data (individually slower than the tiles)
@@ -249,6 +304,7 @@ int main() {
             uiLeftButtonTexture.clear();
             uiRightButtonTexture.clear();
             processedAssetsText.clear();
+            euroTexture .clear();
 
             //Delete everything
             {
@@ -303,9 +359,24 @@ int main() {
         bool leftMouseDown=false;
         bool prevLeftMouseDown=false;
 
+        bool enterPressed=false;
+        bool prevEnterPressed=false;
+        bool escapePressed=false;
+        bool prevEscapePressed=false;
+
         bool shiftPressed=false;
 
+        bool isTyping=false;
+        std::string typingInput="";
+
+        enum typingTarget {BASE_NAME,PROVINCE_NAME};
+        typingTarget currentTypingTarget=BASE_NAME;
+
         int scroll=0;
+
+        enum editorMode {ADDBASE,EDITBASE};
+        editorMode currentMode=editorMode::ADDBASE;
+
 
         int nReadyTiles=0;
         texwrap readyTilesCounter("Ready tiles=0",renderer,font,255,0,0);
@@ -379,6 +450,12 @@ int main() {
                     if (event.key.keysym.sym == SDLK_x) {
                         zoomOutPressed=true;
                     }
+                    if (event.key.keysym.sym == SDLK_RETURN) {
+                        enterPressed=true;
+                    }
+                    if (event.key.keysym.sym == SDLK_ESCAPE) {
+                        escapePressed=true;
+                    }
                 }
                 if (event.type == SDL_KEYUP) {
                     if (event.key.keysym.sym == SDLK_LEFT) {
@@ -399,6 +476,28 @@ int main() {
                     if (event.key.keysym.sym == SDLK_x) {
                         zoomOutPressed=false;
                     }
+                    if (event.key.keysym.sym == SDLK_RETURN) {
+                        enterPressed=false;
+                    }
+                    if (event.key.keysym.sym == SDLK_ESCAPE) {
+                        escapePressed=false;
+                    }
+                }
+                if (isTyping && event.type == SDL_TEXTINPUT) {
+                    typingInput+=event.text.text;
+                    std::cout << typingInput << std::endl;
+                    if (selectedBase>=0 && selectedBase<bases.size()) {
+                        switch (currentTypingTarget) {
+                            case BASE_NAME:
+                                bases[selectedBase].setName(typingInput);
+                                selectedBaseNameComponent->setText(typingInput,renderer,font);
+                                break;
+                            case PROVINCE_NAME:
+                                bases[selectedBase].setProvinceName(typingInput);
+                                selectedBaseProvinceNameComponent->setText(typingInput,renderer,font);
+                                break;
+                        }
+                    }
                 }
             }
             SDL_Keymod modState = SDL_GetModState();
@@ -407,27 +506,27 @@ int main() {
             else
                 shiftPressed=false;
 
-            if (leftPressed) {
+            if (leftPressed && !isTyping) {
                 screenMinX-=(millis-pmillis);
                 mouseXWorld = ((mouseXPx+screenMinX)/scale);
                 mouseYWorld = ((mouseYPx+screenMinY)/scale);
             }
-            if (rightPressed) {
+            if (rightPressed && !isTyping) {
                 screenMinX+=(millis-pmillis);
                 mouseXWorld = ((mouseXPx+screenMinX)/scale);
                 mouseYWorld = ((mouseYPx+screenMinY)/scale);
             }
-            if (upPressed) {
+            if (upPressed && !isTyping) {
                 screenMinY-=(millis-pmillis);
                 mouseXWorld = ((mouseXPx+screenMinX)/scale);
                 mouseYWorld = ((mouseYPx+screenMinY)/scale);
             }
-            if (downPressed) {
+            if (downPressed && !isTyping) {
                 screenMinY+=(millis-pmillis);
                 mouseXWorld = ((mouseXPx+screenMinX)/scale);
                 mouseYWorld = ((mouseYPx+screenMinY)/scale);
             }
-            if (zoomInPressed) {
+            if (zoomInPressed && !isTyping) {
                 scaleExponent+=(millis-pmillis)*0.001;
                 scaleExponent=scaleExponent>maxScaleExponent?maxScaleExponent:scaleExponent;
 
@@ -449,7 +548,7 @@ int main() {
                 mouseXWorld = ((mouseXPx+screenMinX)/scale);
                 mouseYWorld = ((mouseYPx+screenMinY)/scale);
             }
-            if (zoomOutPressed) {
+            if (zoomOutPressed && !isTyping) {
                 scaleExponent-=(millis-pmillis)*0.001;
                 scaleExponent=scaleExponent<minScaleExponent?minScaleExponent:scaleExponent;
                 //The following relation exists:
@@ -470,10 +569,60 @@ int main() {
                 mouseYWorld = ((mouseYPx+screenMinY)/scale);
             }
 
-            if (leftMouseDown && !prevLeftMouseDown && shiftPressed) {
-                //TODO, should only add new bases in base-add mode
-                bases.emplace_back(selectedCountry,mouseXWorld,mouseYWorld);
+            if (currentMode==ADDBASE) {
+                if (leftMouseDown && !prevLeftMouseDown && shiftPressed) {
+                    bases.emplace_back(selectedCountry,"City "+std::to_string(bases.size()),"Province "+std::to_string(bases.size()),mouseXWorld,mouseYWorld);
+                }
+                else if (rightMouseDown && !prevRightMouseDown) {
+                    for (int i = 0; i < bases.size(); ++i) {
+                        const auto& base = bases[i];
+                        if (base.isSelected(baseTexture,mouseXPx,mouseYPx,screenMinX, screenMinY, scale)) {
+                            currentMode=EDITBASE;
+                            selectedBase=i;
+                            //Update displayed stats
+
+
+                            selectedBaseNameComponent->setText(base.getName(),renderer,font);
+                            selectedBaseProvinceNameComponent->setText(base.getProvinceName(),renderer,font);
+
+
+                            selectedBaseProvinceIncomeEurosComponent->setText(std::to_string(base.getIncome()),renderer,font);
+                            selectedBaseOwnerFlagComponent->setTexture(countries[base.getOwner()].getFlag());
+                            selectedBaseCoreFlagComponent->setTexture(countries[base.getCore()].getFlag());
+                            selectedBaseOwnerNameComponent->setText(countries[base.getOwner()].getName(),renderer,font);
+                            selectedBaseCoreNameComponent->setText(countries[base.getCore()].getName(),renderer,font);
+
+                            break;
+                        }
+                    }
+                }
             }
+            else if (currentMode==EDITBASE) {
+                //Click anywhere outside the editor window to cancel
+                if ( ((leftMouseDown && !prevLeftMouseDown) || (rightMouseDown && !prevRightMouseDown) ) && !editCityContainer.getIsMouseOver() ) {
+                    currentMode=ADDBASE;
+                    selectedBase=-1;
+                }
+
+            }
+
+            if (isTyping) {
+
+                //Hit escape, enter, or click to quit typing
+                if (leftMouseDown && !prevLeftMouseDown)
+                    isTyping= false;
+                if (rightMouseDown && !prevRightMouseDown)
+                    isTyping= false;
+                if (enterPressed && !prevEnterPressed) {
+                    isTyping= false;
+                }
+                if (escapePressed && !prevEscapePressed) {
+                    isTyping= false;
+                }
+            }
+
+
+
 
 
             //Update which tiles are ready
@@ -488,21 +637,45 @@ int main() {
                 readyTilesCounter=texwrap ("Ready tiles="+std::to_string(nReadyTiles),renderer,font,255,0,0);
             }
 
-            nothingSelectedContainer.update(mouseXPx,mouseYPx,windowWidthPx,windowHeightPx,leftMouseDown && !prevLeftMouseDown,rightMouseDown && !prevRightMouseDown);
+            //Update the containers, and react to ui button presses
+            if (currentMode==ADDBASE) {
+                nothingSelectedContainer.update(mouseXPx,mouseYPx,windowWidthPx,windowHeightPx,leftMouseDown && !prevLeftMouseDown,rightMouseDown && !prevRightMouseDown);
+                if (decrementCountryButtonComponent->getIsClicked()) {
+                    if (selectedCountry==0)
+                        selectedCountry=countries.size()-1;
+                    else
+                        selectedCountry--;
+                    selectedCountryFlagComponent->setTexture(countries[selectedCountry].getFlag());
+                    selectedCountryNameComponent->setText(countries[selectedCountry].getName(),renderer,font);
+                }
+                if (incrementCountryButtonComponent->getIsClicked()) {
+                    selectedCountry=(selectedCountry+1) % countries.size();
+                    selectedCountryFlagComponent->setTexture(countries[selectedCountry].getFlag());
+                    selectedCountryNameComponent->setText(countries[selectedCountry].getName(),renderer,font);
+                }
+            }
+            else if (currentMode==EDITBASE) {
+                editCityContainer.update(mouseXPx,mouseYPx,windowWidthPx,windowHeightPx,leftMouseDown && !prevLeftMouseDown,rightMouseDown && !prevRightMouseDown);
+                if (selectedBase>=0 && selectedBase<bases.size()) {
+                    if (selectedBaseNameEditButtonComponent->getIsClicked()) {
+                        currentTypingTarget=BASE_NAME;
+                        isTyping=true;
+                        typingInput="";
+                        //TODO, reset name
+                        bases[selectedBase].setName(typingInput);
+                        selectedBaseNameComponent->setText(typingInput,renderer,font);
+                    }
+                    if (selectedBaseProvinceNameEditButtonComponent->getIsClicked()) {
+                        currentTypingTarget=PROVINCE_NAME;
+                        isTyping=true;
+                        typingInput="";
+                        //TODO, reset name
+                        bases[selectedBase].setProvinceName(typingInput);
+                        selectedBaseProvinceNameComponent->setText(typingInput,renderer,font);
+                    }
+                }
+            }
 
-            if (decrementCountryButtonComponent->getIsClicked()) {
-                if (selectedCountry==0)
-                    selectedCountry=countries.size()-1;
-                else
-                    selectedCountry--;
-                selectedCountryFlagComponent->setTexture(countries[selectedCountry].getFlag());
-                selectedCountryComponent->setText(countries[selectedCountry].getName(),renderer,font);
-            }
-            if (incrementCountryButtonComponent->getIsClicked()) {
-                selectedCountry=(selectedCountry+1) % countries.size();
-                selectedCountryFlagComponent->setTexture(countries[selectedCountry].getFlag());
-                selectedCountryComponent->setText(countries[selectedCountry].getName(),renderer,font);
-            }
 
             SDL_SetRenderDrawColor(renderer, 0x00, 0x00, 0x00, 0x00);
             SDL_RenderClear( renderer );
@@ -516,8 +689,12 @@ int main() {
             }
 
 
-            //TODO: only when nothing is selected
-            nothingSelectedContainer.display(renderer,windowWidthPx,windowHeightPx);
+            if (currentMode==ADDBASE) {
+                nothingSelectedContainer.display(renderer,windowWidthPx,windowHeightPx);
+            }
+            else if (currentMode==EDITBASE) {
+                editCityContainer.display(renderer,windowWidthPx,windowHeightPx);
+            }
 
 
             readyTilesCounter.render(0,0,renderer);
@@ -528,6 +705,8 @@ int main() {
 
             prevLeftMouseDown=leftMouseDown;
             prevRightMouseDown=rightMouseDown;
+            prevEnterPressed=enterPressed;
+            prevEscapePressed=escapePressed;
         }
 
         std::cout<<"Freeing data"<<std::endl;
@@ -541,6 +720,7 @@ int main() {
         uiLeftButtonTexture.clear();
         uiRightButtonTexture.clear();
         processedAssetsText.clear();
+        euroTexture .clear();
     }//Ending the scope makes all textures unloaded... I already just unloaded them, but you can never be too safe
     //Delete everything
     {

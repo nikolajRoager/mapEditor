@@ -51,6 +51,11 @@ void uiContainer::update(int mouseX, int mouseY, int windowWidth, int windowHeig
             y=windowHeight-height;
         break;
     }
+
+    //Check if we are mouse-overing
+    isMouseOver=(mouseX>x && mouseX<x+width && mouseY>y && mouseY<y+height);
+
+
     int Y = y;
     //Having now drawn the background, the time has come to draw the components
     for (const auto& component : components) {

@@ -14,13 +14,30 @@
 
 class base {
 public:
-    base(int _owner,double _x, double _y);
+    base(int _owner, const std::string &_name, const std::string &_provinceName,double _x, double _y);
     void display(const texwrap& baseTexture, const std::vector<country>& countries,double screenMinX, double screenMinY, double scale, SDL_Renderer* renderer) const;
+
+    [[nodiscard]] double getX() const { return x; }
+    [[nodiscard]] double getY() const { return y; }
+
+    [[nodiscard]] bool isSelected (const texwrap& baseTexture, int mouseX, int mouseY,int screenMinX, int screenMinY, double scale) const;
+
+    [[nodiscard]] int getIncome() const {return income;}
+
+    std::string getName() const {return name;}
+    std::string getProvinceName() const {return provinceName;}
+    int getOwner() const {return owner;}
+    int getCore() const {return core;}
+
+    void setName(const std::string &newName) {this->name = newName;}
+    void setProvinceName(const std::string &newName) {this->provinceName = newName;}
 private:
-    ///Who currently controls the base and the province
+    ///Who currently controls the base and the province (De Facto owner)
     int owner;
-    ///Who can access 100% of this base and province resources
-    std::set<int> cores;
+    std::string name;
+    std::string provinceName;
+    ///Who can access 100% of this base and province resources (De Jure owner)
+    int core;
     ///Location
     double x,y;
     ///Monthly income in millions of Euros
