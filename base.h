@@ -24,10 +24,13 @@ public:
 
     [[nodiscard]] int getIncome() const {return income;}
 
-    std::string getName() const {return name;}
-    std::string getProvinceName() const {return provinceName;}
-    int getOwner() const {return owner;}
-    int getCore() const {return core;}
+    [[nodiscard]] const std::string& getName() const {return name;}
+    [[nodiscard]] const std::string& getProvinceName() const {return provinceName;}
+    [[nodiscard]] int getOwner() const {return owner;}
+    [[nodiscard]] int getCore() const {return core;}
+    void setOwner(int _owner) {owner = _owner;}
+    void setCore(int _core) {core = _core;}
+
 
     void setName(const std::string &newName) {this->name = newName;}
     void setProvinceName(const std::string &newName) {this->provinceName = newName;}

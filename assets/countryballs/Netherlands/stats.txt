@@ -1,0 +1,3 @@
+name Netherlands
+genitive Dutch
+colour #1E4785

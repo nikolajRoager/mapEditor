@@ -1,0 +1,3 @@
+name Poland
+genitive Polish
+colour #DC143C

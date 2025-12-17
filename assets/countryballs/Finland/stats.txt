@@ -1,0 +1,3 @@
+name Finland
+genitive Finish
+colour #C8102E

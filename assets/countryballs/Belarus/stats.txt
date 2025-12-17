@@ -1,0 +1,3 @@
+name Belarus
+genitive Belarus
+colour #D22730

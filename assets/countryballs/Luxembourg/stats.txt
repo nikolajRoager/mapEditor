@@ -1,0 +1,3 @@
+name Luxembourg
+genitive Luxembourgish
+colour #00A3E0

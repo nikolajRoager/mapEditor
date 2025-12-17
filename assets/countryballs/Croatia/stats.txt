@@ -1,0 +1,3 @@
+name Croatia
+genitive Croatian
+colour #C8102E

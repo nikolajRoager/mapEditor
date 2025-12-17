@@ -1,0 +1,3 @@
+name Ireland
+genitive Irish
+colour #169B62

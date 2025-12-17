@@ -1,0 +1,3 @@
+name Morocco
+genitive Moroccan
+colour #b7312c

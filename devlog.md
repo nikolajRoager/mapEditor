@@ -23,7 +23,7 @@ Issues
 -----
 If the program throws an exception while loading, some textures  (like ball in water, base, uiBackground, or the buttons) are not properly disposed off
 
-day 1 16-13-2025
+day 1 16-12-2025, workload 6 hours
 ===============
 
 plan
@@ -38,6 +38,34 @@ Edit base income, ownership, and have option to delete base. Done
 
 Have option to name bases and provinces, that might be difficult, Done, that was easy.
 
-Consider how to get cores to work, maybe there should only be one core owner. 
+Consider how to get cores to work, maybe there should only be one core owner. Done, but didn't add option to change it
 
-Add a whole bunch new countries and automatic country loading
+Add a bunch of new countries and automatic country loading. Failed
+
+work
+---
+I had some time to work, because I was waiting for a meeting call which, of course, never came.
+
+I can now add bases, and edit some aspects of the bases.
+
+day 2 17-12-2025
+=============
+
+plan
+----
+Make base icon bigger, Done, (but I liked the smaller icons better)
+
+Add option to change core and owner from edit menu Done (but multiple cores are clearly needed Romania should core Moldova)
+
+Add ability to view longitude/latitude of mouse. Done
+
+Add all countries and automatic country loading: Failed, I added most, but I am still missing 15 countries, and didn't get to loading
+
+
+Work
+----
+I mainly added countries, the entire day, there are a lot of countries in Europe, seriously a lot
+
+Issues
+-----
+Political issue: the game needs to support multiple CORE owners: example, Both Libyan governments need to core all of Libya

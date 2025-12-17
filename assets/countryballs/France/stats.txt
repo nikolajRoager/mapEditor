@@ -1,0 +1,3 @@
+name France
+genitive French
+colour #C8102E

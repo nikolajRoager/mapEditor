@@ -184,10 +184,17 @@ int main() {
         std::shared_ptr<uiButton> selectedBaseProvinceNameEditButtonComponent=std::make_shared<uiButton>(uiEditButtonTexture);
 
         std::shared_ptr<uiTextLine> selectedBaseProvinceIncomeEurosComponent=std::make_shared<uiTextLine>("null",renderer,font);
+
+
+        std::shared_ptr<uiButton> selectedBaseDecrementOwnerButtonComponent=std::make_shared<uiButton>(uiLeftButtonTexture);
         std::shared_ptr<uiTexture> selectedBaseOwnerFlagComponent=std::make_shared<uiTexture>(countries[selectedCountry].getFlag());
-        std::shared_ptr<uiTexture> selectedBaseCoreFlagComponent=std::make_shared<uiTexture>(countries[selectedCountry].getFlag());
         std::shared_ptr<uiTextLine> selectedBaseOwnerNameComponent=std::make_shared<uiTextLine>("null",renderer,font);
+        std::shared_ptr<uiButton> selectedBaseIncrementOwnerButtonComponent=std::make_shared<uiButton>(uiRightButtonTexture);
+
+        std::shared_ptr<uiButton> selectedBaseDecrementCoreButtonComponent=std::make_shared<uiButton>(uiLeftButtonTexture);
+        std::shared_ptr<uiTexture> selectedBaseCoreFlagComponent=std::make_shared<uiTexture>(countries[selectedCountry].getFlag());
         std::shared_ptr<uiTextLine> selectedBaseCoreNameComponent=std::make_shared<uiTextLine>("null",renderer,font);
+        std::shared_ptr<uiButton> selectedBaseIncrementCoreButtonComponent=std::make_shared<uiButton>(uiRightButtonTexture);
 
         {
             std::shared_ptr<uiComponent> baseNameIs = std::make_shared<uiTextLine>("Base name: ",renderer,font);
@@ -213,13 +220,13 @@ int main() {
             std::shared_ptr<uiComponent> ownerIs=std::make_shared<uiTextLine>("Owner: ",renderer,font);
             auto ownerIsLineComponent=std::make_shared<uiListLine>(
             std::vector<std::shared_ptr<uiComponent>>
-            {ownerIs,selectedBaseOwnerFlagComponent,selectedBaseOwnerNameComponent});
+            {ownerIs,selectedBaseDecrementOwnerButtonComponent, selectedBaseOwnerFlagComponent,selectedBaseOwnerNameComponent,selectedBaseIncrementOwnerButtonComponent});
             editCityContainer.addComponent(ownerIsLineComponent);
 
             std::shared_ptr<uiComponent> coreIs=std::make_shared<uiTextLine>("Core: ",renderer,font);
             auto coreIsLineComponent=std::make_shared<uiListLine>(
             std::vector<std::shared_ptr<uiComponent>>
-            {coreIs,selectedBaseCoreFlagComponent,selectedBaseCoreNameComponent});
+            {coreIs,selectedBaseDecrementCoreButtonComponent,selectedBaseCoreFlagComponent,selectedBaseCoreNameComponent,selectedBaseIncrementCoreButtonComponent});
             editCityContainer.addComponent(coreIsLineComponent);
         }
 
@@ -304,6 +311,7 @@ int main() {
             uiLeftButtonTexture.clear();
             uiRightButtonTexture.clear();
             processedAssetsText.clear();
+            uiEditButtonTexture.clear();
             euroTexture .clear();
 
             //Delete everything
@@ -378,18 +386,40 @@ int main() {
         editorMode currentMode=editorMode::ADDBASE;
 
 
-        int nReadyTiles=0;
-        texwrap readyTilesCounter("Ready tiles=0",renderer,font,255,0,0);
 
-        texwrap DEBUGText ("0",renderer,font,0,255,255);
-        int DEBUGvalue =0;
+
+
+        //TODO, for modability, this should be loaded from a file
+        //For calculating longitude and latitude
+        int mapHeight = 16384;
+        int mapWidth = mapHeight;
+
+        //TODO, this too should be loaded from a file
+        //This roughly coincides with Europe, my favourite continent
+        double long0 = -13;
+        double long1 = +44;
+        double lat0 =-75;
+        double lat1 =lat0+long1-long0;
 
         double mouseXWorld = ((mouseXPx+screenMinX)/scale);
         double mouseYWorld = ((mouseYPx+screenMinY)/scale);
 
 
+        double facX = mouseXWorld / mapWidth;
+        double facY = mouseYWorld / mapHeight;
+        double longitude = long0*(1-facX) + long1*facX;
+        double latitude = lat0*(1-facY) + lat1*facY;
+
+        std::string longitudeLatitudeString = std::to_string(std::abs(latitude))+" deg "+(latitude<0?"N":"S")+" "+std::to_string(std::abs(longitude))+" deg "+(longitude<0?"W":"E")+" ";
+        texwrap longitudeLatitudeText (longitudeLatitudeString,renderer,font);
+
+
+
         while (!quit) {
             unsigned int millis = SDL_GetTicks();
+            //True only when the mouse or the camera has moved
+            bool updateLongitudeLatitude=false;
+
             SDL_Event event;
             while (SDL_PollEvent(&event)) {
                 if (event.type == SDL_QUIT) {
@@ -413,7 +443,7 @@ int main() {
 
                     mouseXWorld = ((mouseXPx+screenMinX)/scale);
                     mouseYWorld = ((mouseYPx+screenMinY)/scale);
-
+                    updateLongitudeLatitude=true;
                 }
                 if (event.type == SDL_MOUSEBUTTONDOWN) {
                     if (event.button.button == SDL_BUTTON_LEFT) {
@@ -510,21 +540,25 @@ int main() {
                 screenMinX-=(millis-pmillis);
                 mouseXWorld = ((mouseXPx+screenMinX)/scale);
                 mouseYWorld = ((mouseYPx+screenMinY)/scale);
+                updateLongitudeLatitude=true;
             }
             if (rightPressed && !isTyping) {
                 screenMinX+=(millis-pmillis);
                 mouseXWorld = ((mouseXPx+screenMinX)/scale);
                 mouseYWorld = ((mouseYPx+screenMinY)/scale);
+                updateLongitudeLatitude=true;
             }
             if (upPressed && !isTyping) {
                 screenMinY-=(millis-pmillis);
                 mouseXWorld = ((mouseXPx+screenMinX)/scale);
                 mouseYWorld = ((mouseYPx+screenMinY)/scale);
+                updateLongitudeLatitude=true;
             }
             if (downPressed && !isTyping) {
                 screenMinY+=(millis-pmillis);
                 mouseXWorld = ((mouseXPx+screenMinX)/scale);
                 mouseYWorld = ((mouseYPx+screenMinY)/scale);
+                updateLongitudeLatitude=true;
             }
             if (zoomInPressed && !isTyping) {
                 scaleExponent+=(millis-pmillis)*0.001;
@@ -547,6 +581,7 @@ int main() {
                 screenMinY= centreYWorld*scale-windowHeightPx/2.0;
                 mouseXWorld = ((mouseXPx+screenMinX)/scale);
                 mouseYWorld = ((mouseYPx+screenMinY)/scale);
+                updateLongitudeLatitude=true;
             }
             if (zoomOutPressed && !isTyping) {
                 scaleExponent-=(millis-pmillis)*0.001;
@@ -567,6 +602,18 @@ int main() {
                 screenMinY= centreYWorld*scale-windowHeightPx/2.0;
                 mouseXWorld = ((mouseXPx+screenMinX)/scale);
                 mouseYWorld = ((mouseYPx+screenMinY)/scale);
+                updateLongitudeLatitude=true;
+            }
+
+            if (updateLongitudeLatitude) {
+
+                double facX = mouseXWorld / mapWidth;
+                double facY = mouseYWorld / mapHeight;
+                double longitude = long0*(1-facX) + long1*facX;
+                double latitude = lat0*(1-facY) + lat1*facY;
+
+                longitudeLatitudeString = std::to_string(std::abs(latitude))+" deg "+(latitude<0?"N":"S")+" "+std::to_string(std::abs(longitude))+" deg "+(longitude<0?"W":"E")+" ";
+                longitudeLatitudeText=texwrap(longitudeLatitudeString,renderer,font);
             }
 
             if (currentMode==ADDBASE) {
@@ -626,15 +673,8 @@ int main() {
 
 
             //Update which tiles are ready
-            //Only update the displayed number of ready tiles if it changes
-            int thisNReadyTiles=0;
             for (tile& tile : tiles) {
                 tile.update(screenMinX,screenMinX+windowWidthPx,screenMinY,screenMinY+windowHeightPx,scale,renderer);
-                thisNReadyTiles+= tile.isReady() ? 1 : 0;
-            }
-            if (thisNReadyTiles!=nReadyTiles) {
-                nReadyTiles=thisNReadyTiles;
-                readyTilesCounter=texwrap ("Ready tiles="+std::to_string(nReadyTiles),renderer,font,255,0,0);
             }
 
             //Update the containers, and react to ui button presses
@@ -661,7 +701,6 @@ int main() {
                         currentTypingTarget=BASE_NAME;
                         isTyping=true;
                         typingInput="";
-                        //TODO, reset name
                         bases[selectedBase].setName(typingInput);
                         selectedBaseNameComponent->setText(typingInput,renderer,font);
                     }
@@ -669,9 +708,34 @@ int main() {
                         currentTypingTarget=PROVINCE_NAME;
                         isTyping=true;
                         typingInput="";
-                        //TODO, reset name
                         bases[selectedBase].setProvinceName(typingInput);
                         selectedBaseProvinceNameComponent->setText(typingInput,renderer,font);
+                    }
+                    if (selectedBaseDecrementOwnerButtonComponent->getIsClicked()) {
+                        if (bases[selectedBase].getOwner()==0)
+                            bases[selectedBase].setOwner(countries.size()-1);
+                        else
+                            bases[selectedBase].setOwner(bases[selectedBase].getOwner()-1);
+                        selectedBaseOwnerFlagComponent->setTexture(countries[bases[selectedBase].getOwner()].getFlag());
+                        selectedBaseOwnerNameComponent->setText(countries[bases[selectedBase].getOwner()].getName(),renderer,font);
+                    }
+                    if (selectedBaseIncrementOwnerButtonComponent->getIsClicked()) {
+                        bases[selectedBase].setOwner((bases[selectedBase].getOwner()+1)%countries.size());
+                        selectedBaseOwnerFlagComponent->setTexture(countries[bases[selectedBase].getOwner()].getFlag());
+                        selectedBaseOwnerNameComponent->setText(countries[bases[selectedBase].getOwner()].getName(),renderer,font);
+                    }
+                    if (selectedBaseDecrementCoreButtonComponent->getIsClicked()) {
+                        if (bases[selectedBase].getCore()==0)
+                            bases[selectedBase].setCore(countries.size()-1);
+                        else
+                            bases[selectedBase].setCore(bases[selectedBase].getCore()-1);
+                        selectedBaseCoreFlagComponent->setTexture(countries[bases[selectedBase].getCore()].getFlag());
+                        selectedBaseCoreNameComponent->setText(countries[bases[selectedBase].getCore()].getName(),renderer,font);
+                    }
+                    if (selectedBaseIncrementCoreButtonComponent->getIsClicked()) {
+                        bases[selectedBase].setCore((bases[selectedBase].getCore()+1)%countries.size());
+                        selectedBaseCoreFlagComponent->setTexture(countries[bases[selectedBase].getCore()].getFlag());
+                        selectedBaseCoreNameComponent->setText(countries[bases[selectedBase].getCore()].getName(),renderer,font);
                     }
                 }
             }
@@ -697,7 +761,7 @@ int main() {
             }
 
 
-            readyTilesCounter.render(0,0,renderer);
+            longitudeLatitudeText.render(0,0,renderer);
 
             SDL_RenderPresent( renderer );
 

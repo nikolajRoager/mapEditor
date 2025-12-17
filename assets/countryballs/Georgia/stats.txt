@@ -1,0 +1,3 @@
+name Georgia
+genitive Georgian
+colour #FF0000

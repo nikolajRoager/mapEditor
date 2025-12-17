@@ -61,7 +61,7 @@ void uiContainer::update(int mouseX, int mouseY, int windowWidth, int windowHeig
     for (const auto& component : components) {
         component->setX(x);
         component->setY(Y);
-        Y+=tilesize+COMPONENT_SPACING;
+        Y+=component->getHeight()+COMPONENT_SPACING;
 
         component->update(mouseX,mouseY,leftMouseClick,rightMouseClick);
     }

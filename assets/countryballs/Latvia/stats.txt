@@ -1,0 +1,3 @@
+name Latvia
+genitive Latvian
+colour #9D2235

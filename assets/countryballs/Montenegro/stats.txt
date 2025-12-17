@@ -1,0 +1,3 @@
+name Montenegro
+genitive Montenegrin
+colour #FFC100

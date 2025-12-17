@@ -1,0 +1,3 @@
+name Libyan Government of National Stability
+genitive Libyan
+colour #E70013

@@ -1,3 +1,2 @@
-movementSpeed 100
 genitive Swedish
 colour #005583
