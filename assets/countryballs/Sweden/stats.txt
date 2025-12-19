@@ -1,2 +1,3 @@
+name Sweden
 genitive Swedish
 colour #005583

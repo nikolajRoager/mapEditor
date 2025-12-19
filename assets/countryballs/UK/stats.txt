@@ -1,2 +1,3 @@
-genitive Danish
-colour #C8102E
+name United Kingdom
+genitive British
+colour #012169

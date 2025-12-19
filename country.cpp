@@ -6,17 +6,17 @@
 #include<sstream>
 #include "country.h"
 
-country::country(const std::string& _name, const texwrap& _ballInWater,SDL_Renderer* renderer): texture(fs::path("assets")/"countryballs"/_name/"ball.png",renderer), ballInWater(_ballInWater), flag(fs::path("assets")/"countryballs"/_name/"flag.png",renderer)  {
-    name=_name;
+country::country(const fs::path& path, const texwrap& _ballInWater,SDL_Renderer* renderer): texture(path/"ball.png",renderer), ballInWater(_ballInWater), flag(path/"flag.png",renderer)  {
+    name="null";
     //Default values
     speed=100.0;
     red=255;
     green=255;
     blue=255;
-    genitive="of "+name;
+    genitive="nullian";
 
     //Load the stats line, line by line
-    std::ifstream statsFile (fs::path("assets")/"countryballs"/_name/"stats.txt");
+    std::ifstream statsFile (path/"stats.txt");
     std::string line;
     while (std::getline(statsFile,line)) {
         if (!line.empty()) {
@@ -26,6 +26,9 @@ country::country(const std::string& _name, const texwrap& _ballInWater,SDL_Rende
             if (ss>>variable && ss>>value) {
                 if (variable =="movementSpeed") {
                     speed=std::stof(value);
+                }
+                else if (variable =="name") {
+                    name=value;
                 }
                 else if (variable =="genitive") {
                     genitive=value;

@@ -60,7 +60,6 @@ texwrap::texwrap(const std::string& words, SDL_Renderer* renderer, TTF_Font* _fo
 
 texwrap::texwrap(fs::path path, SDL_Renderer* renderer) {
 
-    std::cout<<"Loading texture "<<path<<std::endl;
 
     SDL_Surface* surface = IMG_Load(path.string().c_str());
     if (surface == nullptr) {

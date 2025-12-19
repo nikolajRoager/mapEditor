@@ -14,8 +14,8 @@
 
 class base {
 public:
-    base(int _owner, const std::string &_name, const std::string &_provinceName,double _x, double _y);
-    void display(const texwrap& baseTexture, const std::vector<country>& countries,double screenMinX, double screenMinY, double scale, SDL_Renderer* renderer) const;
+    base(int _owner, int _myId, const std::string &_name, const std::string &_provinceName,double _x, double _y);
+    void display(const texwrap& baseTexture, const std::vector<base>& bases, const std::vector<country>& countries,double screenMinX, double screenMinY, double scale, SDL_Renderer* renderer) const;
 
     [[nodiscard]] double getX() const { return x; }
     [[nodiscard]] double getY() const { return y; }
@@ -34,9 +34,15 @@ public:
 
     void setName(const std::string &newName) {this->name = newName;}
     void setProvinceName(const std::string &newName) {this->provinceName = newName;}
+
+
+    void addNeighbour(int newNeighbour);
+
 private:
     ///Who currently controls the base and the province (De Facto owner)
     int owner;
+    ///My id in the list of bases, used for making sure my neighbours delete me safely
+    int myId;
     std::string name;
     std::string provinceName;
     ///Who can access 100% of this base and province resources (De Jure owner)
@@ -45,6 +51,9 @@ private:
     double x,y;
     ///Monthly income in millions of Euros
     int income;
+
+    ///Neighbour, saved as index to be safe when the vector containing us get resized
+    std::set<int> neighbours;
 };
 
 

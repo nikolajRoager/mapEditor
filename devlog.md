@@ -48,14 +48,14 @@ I had some time to work, because I was waiting for a meeting call which, of cour
 
 I can now add bases, and edit some aspects of the bases.
 
-day 2 17-12-2025
+day 2 17-12-2025, workload 9 hours, mainly adding countries
 =============
 
 plan
 ----
 Make base icon bigger, Done, (but I liked the smaller icons better)
 
-Add option to change core and owner from edit menu Done (but multiple cores are clearly needed Romania should core Moldova)
+Add option to change core and owner from edit menu Done (but multiple cores are clearly needed Romania should core Moldova) (correction, single cores are more realistic)
 
 Add ability to view longitude/latitude of mouse. Done
 
@@ -69,3 +69,40 @@ I mainly added countries, the entire day, there are a lot of countries in Europe
 Issues
 -----
 Political issue: the game needs to support multiple CORE owners: example, Both Libyan governments need to core all of Libya
+
+Correction, NO, I think single cores is more realistic. Instead there need to be unique events to gain cores
+
+day 2.5 18-12-2025, workload 4 hours (half day)
+=============
+
+plan
+----
+Make base icons smaller again, Done.
+
+Add the remaining countries, and automatic loading (ALMOST done)
+
+Add option to delete base (Failed)
+
+Add ability to save and load (Failed)
+
+Work
+----
+I added almost all countries, and the option to load.
+Loading is problematic due to SDL texture threading issues, I had a lot of crash bugs before I settled on sub-optimal single thread loading.
+
+Issues
+------
+I need to multithread country loading, multithreading SDL texture loading is not possible, I need to seperate loading from finalization
+
+day 3.5 19-12-2025, workload 
+=============
+
+plan
+----
+Add the remaining countries (Done)
+
+Add ability to set neighbours (Done)
+
+Add ability to save and load
+
+Add display of core as well as owner

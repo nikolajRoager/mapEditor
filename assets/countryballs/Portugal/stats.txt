@@ -1,2 +1,3 @@
-genitive Danish
-colour #C8102E
+name Portugal
+genitive Portuguese
+colour #006032

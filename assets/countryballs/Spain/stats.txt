@@ -1,2 +1,3 @@
-genitive Danish
+name Spain
+genitive Spanish
 colour #C8102E

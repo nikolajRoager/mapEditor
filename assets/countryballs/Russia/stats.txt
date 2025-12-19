@@ -1,2 +1,3 @@
-genitive Danish
-colour #C8102E
+name Russia
+genitive Russian
+colour #DA291C
