@@ -28,9 +28,15 @@ country::country(const fs::path& path, const texwrap& _ballInWater,SDL_Renderer*
                     speed=std::stof(value);
                 }
                 else if (variable =="name") {
+                    std::string str;
+                    while (ss>>str)
+                        value+=" "+str;
                     name=value;
                 }
                 else if (variable =="genitive") {
+                    std::string str;
+                    while (ss>>str)
+                        value+=" "+str;
                     genitive=value;
                 }
                 else if (variable == "colour") {

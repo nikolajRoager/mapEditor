@@ -38,6 +38,11 @@ public:
 
     void addNeighbour(int newNeighbour);
 
+    [[nodiscard]] int getId() const {return myId;}
+
+    const std::set<int>& getNeighbours() const {return neighbours;}
+
+
 private:
     ///Who currently controls the base and the province (De Facto owner)
     int owner;

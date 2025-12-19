@@ -1,2 +1,3 @@
+name Norway
 genitive Norwegian
 colour #FFFFFF

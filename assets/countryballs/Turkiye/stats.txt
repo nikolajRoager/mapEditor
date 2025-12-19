@@ -1,3 +1,3 @@
-name Türkiye
+name Turkiye
 genitive Turkish
 colour #E30A17
