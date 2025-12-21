@@ -12,7 +12,7 @@
 #include "base.h"
 #include "countryball.h"
 #include "country.h"
-#include "jsonExporter.h"
+#include "jsonClient.h"
 #include "mapData.h"
 #include "texwrap.h"
 #include "uiButton.h"
@@ -25,6 +25,34 @@
 namespace fs = std::filesystem;
 
 #include "tile.h"
+
+
+//AI generated code to convert an angle to degrees, minutes, seconds
+struct DMS {
+    int degrees;
+    int minutes;
+    int seconds;
+    char direction;
+};
+DMS toDMS(double value, bool isLatitude)
+{
+    DMS dms;
+
+    dms.direction = (value >= 0)
+        ? (isLatitude ? 'S' : 'E')
+        : (isLatitude ? 'N' : 'W');
+
+    value = std::abs(value);
+
+    dms.degrees = static_cast<int>(value);
+    double fractional = (value - dms.degrees) * 60.0;
+
+    dms.minutes = static_cast<int>(fractional);
+    dms.seconds = (fractional - dms.minutes) * 60.0;
+
+    return dms;
+}
+
 
 int main() {
     //The window we'll be rendering to
@@ -87,7 +115,7 @@ int main() {
                 return 1;
             }
 
-            fs::path path = fs::path("assets")/"Montserrat-Regular.ttf";
+            fs::path path = fs::path("assets")/"AtkinsonHyperlegible-Regular.ttf";
             font=TTF_OpenFont( path.string().c_str(), 24 );
             if (font==nullptr) {
                 std::cout<<("Failed to load font Montserrat-Regular.ttf, error "+std::string(TTF_GetError())+"")<<std::endl;
@@ -144,6 +172,7 @@ int main() {
 
         //Load UI related stuff
         texwrap baseTexture(fs::path("assets")/"base.png",renderer);
+        texwrap coreTexture(fs::path("assets")/"core.png",renderer);
 
 
         texwrap uiBackground(fs::path("assets")/"ui"/"uiBackground.png",renderer);
@@ -155,10 +184,60 @@ int main() {
 
 
         //Country loading is not thread safe, because it includes textures
-        for (const auto& entry : fs::directory_iterator(fs::path("assets")/"Countryballs")) {
-            fs::path countryPath = entry.path();
-            countries.emplace_back(countryPath,ballInWater,renderer);
+        //Load all country paths first so we put them in alphabetic order
+        {
+            std::vector<fs::directory_entry> countryPaths;
+            for (const auto& entry : fs::directory_iterator(fs::path("assets")/"countryballs")) {
+                if (entry.is_directory())
+                    countryPaths.push_back(entry);
+            }
+
+            std::sort(countryPaths.begin(), countryPaths.end(),
+                      [](const fs::directory_entry& a,
+                         const fs::directory_entry& b)
+                      {
+                          return a.path().filename() < b.path().filename();
+                      });
+
+            for (const auto& entry : countryPaths)
+            {
+                fs::path countryPath = entry.path();
+                countries.emplace_back(countryPath,ballInWater,renderer);
+            }
         }
+
+        //Also load bases, this MUST happen after countries
+        //TODO, consider multithreading this
+        {
+            jsonClient importer("bases.json");
+            try {
+                importer.load(bases,countries);
+
+                //Count which countries have how many bases and cores
+                std::vector<int> countriesCitiesOwners;
+                std::vector<int> countriesCitiesCores;
+
+                for (int i = 0; i < countries.size(); i++) {
+                    countriesCitiesCores.push_back(0);
+                    countriesCitiesOwners.push_back(0);
+                }
+                for (const base& base : bases) {
+                    countriesCitiesOwners[base.getOwner()]++;
+                    countriesCitiesCores[base.getCore()]++;
+                }
+
+                std::cout<<"Balance of power"<<std::endl;
+                for (int i = 0; i < countries.size(); i++) {
+                    if (countriesCitiesOwners[i]!=0 || countriesCitiesCores[i]!=0)
+                        std::cout<<countries[i].getName()<<" owns "<<countriesCitiesOwners[i]<<" provinces and has "<<countriesCitiesCores[i]<<" cores"<<std::endl;
+                }
+            }
+            catch (std::exception& e) {
+                std::cout<<"Could not load bases: "<<e.what()<<std::endl;
+                std::cout<<"Continuing with empty map"<<std::endl;
+            }
+        }
+
 
 
 
@@ -247,6 +326,7 @@ int main() {
 
             ballInWater.clear();
             baseTexture.clear();
+            coreTexture.clear();
             uiBackground.clear();
             uiLeftButtonTexture.clear();
             uiRightButtonTexture.clear();
@@ -265,6 +345,7 @@ int main() {
             }
             return 1;
         }
+
 
 
         std::cout<<"Collecting mapdata"<<std::endl;
@@ -444,7 +525,12 @@ int main() {
         double longitude = long0*(1-facX) + long1*facX;
         double latitude = lat0*(1-facY) + lat1*facY;
 
-        std::string longitudeLatitudeString = std::to_string(std::abs(latitude))+" deg "+(latitude<0?"N":"S")+" "+std::to_string(std::abs(longitude))+" deg "+(longitude<0?"W":"E")+" ";
+        DMS longitudeFormatted = toDMS(longitude,false);
+        DMS latitudeFormatted = toDMS(latitude,true);
+
+        std::string longitudeLatitudeString =
+            std::to_string(latitudeFormatted.degrees)+"° "+std::to_string(latitudeFormatted.minutes)+"' "+std::to_string(static_cast<int> (latitudeFormatted.seconds))+"'' "+latitudeFormatted.direction+" "+
+            std::to_string(longitudeFormatted.degrees)+"° "+std::to_string(longitudeFormatted.minutes)+"' "+std::to_string(static_cast<int> (longitudeFormatted.seconds))+"'' "+longitudeFormatted.direction;
         texwrap longitudeLatitudeText (longitudeLatitudeString,renderer,font);
 
 
@@ -555,7 +641,6 @@ int main() {
                 }
                 if (isTyping && event.type == SDL_TEXTINPUT) {
                     typingInput+=event.text.text;
-                    std::cout << typingInput << std::endl;
                     if (selectedBase>=0 && selectedBase<bases.size()) {
                         switch (currentTypingTarget) {
                             case BASE_NAME:
@@ -658,21 +743,28 @@ int main() {
                 double longitude = long0*(1-facX) + long1*facX;
                 double latitude = lat0*(1-facY) + lat1*facY;
 
-                longitudeLatitudeString = std::to_string(std::abs(latitude))+" deg "+(latitude<0?"N":"S")+" "+std::to_string(std::abs(longitude))+" deg "+(longitude<0?"W":"E")+" ";
+                longitudeFormatted = toDMS(longitude,false);
+                latitudeFormatted = toDMS(latitude,true);
+
+                longitudeLatitudeString =
+                std::to_string(latitudeFormatted.degrees)+"° "+std::to_string(latitudeFormatted.minutes)+"' "+std::to_string(static_cast<int> (latitudeFormatted.seconds))+"'' "+latitudeFormatted.direction+" "+
+                std::to_string(longitudeFormatted.degrees)+"° "+std::to_string(longitudeFormatted.minutes)+"' "+std::to_string(static_cast<int> (longitudeFormatted.seconds))+"'' "+longitudeFormatted.direction;
+
                 longitudeLatitudeText=texwrap(longitudeLatitudeString,renderer,font);
             }
 
             //Save bases
             if (ctrlPressed && sPressed && !prevSPressed && !isTyping) {
                 std::cout<<"Saving"<<std::endl;
-                jsonExporter exporter("bases.json");
-                exporter.save(bases);
+                jsonClient exporter("bases.json");
+                exporter.save(bases,countries);
             }
 
             //Add bases or neighbours
             if (currentMode==ADDBASE) {
                 if (leftMouseDown && !prevLeftMouseDown && shiftPressed) {
-                    bases.emplace_back(selectedCountry,bases.size(),"City "+std::to_string(bases.size()),"Province "+std::to_string(bases.size()),mouseXWorld,mouseYWorld);
+                    if (watermap.getValue(mouseXWorld,mouseYWorld) < 128)
+                        bases.emplace_back(selectedCountry,bases.size(),"City "+std::to_string(bases.size()),"Province "+std::to_string(bases.size()),mouseXWorld,mouseYWorld);
                 }
                 else if (rightMouseDown && !prevRightMouseDown) {
                     for (int i = 0; i < bases.size(); ++i) {
@@ -711,7 +803,6 @@ int main() {
                     for (int i = 0; i < bases.size(); ++i) {
                         auto& base = bases[i];
                         if (i!=selectedBase && base.isSelected(baseTexture,mouseXPx,mouseYPx,screenMinX, screenMinY, scale)) {
-                            std::cout<<"Add neighbour from "<<selectedBase<<" to "<<i<<std::endl;
                             base.addNeighbour(selectedBase);
                             bases[selectedBase].addNeighbour(i);
                             break;
@@ -828,7 +919,7 @@ int main() {
             }
 
             for (const base& base : bases) {
-                base.display(baseTexture,bases,countries,screenMinX,screenMinY,scale,renderer);
+                base.display(baseTexture,coreTexture,bases,countries,screenMinX,screenMinY,scale,renderer);
             }
 
 
@@ -862,6 +953,7 @@ int main() {
         std::cout<<"Clearing textures"<<std::endl;
         ballInWater.clear();
         baseTexture.clear();
+        coreTexture.clear();
         uiBackground.clear();
         uiLeftButtonTexture.clear();
         uiRightButtonTexture.clear();

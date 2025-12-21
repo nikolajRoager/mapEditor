@@ -64,6 +64,6 @@ add_executable(MapEditor main.cpp
         uiListLine.h
         uiButton.cpp
         uiButton.h
-        jsonExporter.cpp
-        jsonExporter.h
+        jsonClient.cpp
+        jsonClient.h
 )

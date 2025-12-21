@@ -1,3 +1,3 @@
 name Spain
 genitive Spanish
-colour #C8102E
+colour #FFC400

@@ -15,7 +15,7 @@
 class base {
 public:
     base(int _owner, int _myId, const std::string &_name, const std::string &_provinceName,double _x, double _y);
-    void display(const texwrap& baseTexture, const std::vector<base>& bases, const std::vector<country>& countries,double screenMinX, double screenMinY, double scale, SDL_Renderer* renderer) const;
+    void display(const texwrap& baseTexture, const texwrap& coreTexture, const std::vector<base>& bases, const std::vector<country>& countries,double screenMinX, double screenMinY, double scale, SDL_Renderer* renderer) const;
 
     [[nodiscard]] double getX() const { return x; }
     [[nodiscard]] double getY() const { return y; }
@@ -40,8 +40,11 @@ public:
 
     [[nodiscard]] int getId() const {return myId;}
 
-    const std::set<int>& getNeighbours() const {return neighbours;}
+    [[nodiscard]] const std::set<int>& getNeighbours() const {return neighbours;}
 
+
+    ///For loading from file
+    base(int _owner, int _core, int _myId, const std::string &_name, const std::string &_provinceName,double _x, double _y, int _income, const std::set<int>& _neighbours);
 
 private:
     ///Who currently controls the base and the province (De Facto owner)

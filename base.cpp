@@ -15,10 +15,24 @@ base::base(int _owner, int _myId, const std::string &_name, const std::string &_
     provinceName = _provinceName;
 }
 
-void base::display(const texwrap &baseTexture, const std::vector<base>& bases, const std::vector<country> &countries, double screenMinX, double screenMinY, double scale, SDL_Renderer *renderer) const {
+base::base(int _owner, int _core, int _myId, const std::string &_name, const std::string &_provinceName, double _x, double _y, int _income, const std::set<int> &_neighbours) {
+    owner = _owner;
+    core = _core;
+    myId = _myId;
+    x = _x;
+    y = _y;
+    income = _income;
+    name = _name;
+    provinceName = _provinceName;
+    neighbours = _neighbours;
+}
+
+
+void base::display(const texwrap &baseTexture, const texwrap& coreTexture, const std::vector<base>& bases, const std::vector<country> &countries, double screenMinX, double screenMinY, double scale, SDL_Renderer *renderer) const {
 
     int xScreen = x*scale-screenMinX;
     int yScreen = y*scale-screenMinY;
+    coreTexture.render(xScreen,yScreen,countries[core].getRed(),countries[core].getGreen(),countries[core].getBlue(), renderer,scale,true,true);
     baseTexture.render(xScreen,yScreen,countries[owner].getRed(),countries[owner].getGreen(),countries[owner].getBlue(), renderer,scale,true,true);
 
     for (int n : neighbours) {

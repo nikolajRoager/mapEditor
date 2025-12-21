@@ -13,12 +13,16 @@ namespace fs = std::filesystem;
 #include"include/json.hpp"
 
 ///A helper class which only knows how to export a json object
-class jsonExporter {
+class jsonClient {
 public:
-    jsonExporter(fs::path path);
-    void save(const std::vector<base>& bases);
 
+    explicit jsonClient(fs::path path);
+    void save(const std::vector<base>& bases,const std::vector<country>& countries);
+    void load(std::vector<base>& bases,const std::vector<country>& countries);
 private:
+
+
+
     fs::path jsonFilePath;
 };
 

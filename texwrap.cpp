@@ -39,9 +39,8 @@ texwrap&  texwrap::operator=(texwrap&& other)  noexcept {
 }
 
 texwrap::texwrap(const std::string& words, SDL_Renderer* renderer, TTF_Font* _font, Uint8 r, Uint8 g, Uint8 b) {
-
     const SDL_Color color = {r,g,b,255};
-    SDL_Surface* surface = TTF_RenderText_Solid( _font,!words.empty()? words.c_str() :" ", color);
+    SDL_Surface* surface = TTF_RenderUTF8_Solid( _font,!words.empty()? words.c_str() :" ", color);
     if (surface == nullptr) {
         throw std::runtime_error("Unable to create text texture: " + std::string(SDL_GetError()));
     }
@@ -55,7 +54,6 @@ texwrap::texwrap(const std::string& words, SDL_Renderer* renderer, TTF_Font* _fo
     if (tex == nullptr) {
         throw std::runtime_error("Unable to create texture: " + std::string(SDL_GetError()));
     }
-
 }
 
 texwrap::texwrap(fs::path path, SDL_Renderer* renderer) {

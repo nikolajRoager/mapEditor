@@ -4,7 +4,7 @@
   - This means there can only be one core
 
 * tiny controversial exclaves? Gibraltar, Ceuta, etc.
-  - Micronations and tiny exclaves are NOT depicted because they are too small
+  - Since they are populated by British, spanish people, they are cores of britain and spain
 
 * Unifications events? 
     - there should be a unification events for certain countries to change cores
@@ -32,7 +32,7 @@
     - Yes, Russia does not get cores on Belarus, Russia has enough cores already
 
 * Should North-Cyprus be represented as a country, or a part of Türkiye, and should Cyprus have cores on North-Cyprus.
-    - Occupied and cored by Turkey, the population of North Cyprus is Turkish
+    - Occupied and cored by Türkiye, the population of North Cyprus is Turkish
     - Cyprus is not gaining a core on North Cyprus without a major genocide, which is NOT an in-game mechanic
 
 * Should Türkiye Iraq and Syria cores on their Kurdish provinces?

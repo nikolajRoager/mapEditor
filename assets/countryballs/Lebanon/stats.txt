@@ -1,3 +1,3 @@
 name Lebanon
 genitive Lebanese
-colour #019E3F
+colour #FFFFFF
