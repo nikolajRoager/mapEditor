@@ -9,7 +9,7 @@
 #include <future>
 #include <map>
 
-#include "base.h"
+#include "city.h"
 #include "countryball.h"
 #include "country.h"
 #include "jsonClient.h"
@@ -132,7 +132,7 @@ int main() {
         //My true grid width is 32 For a total of 16384x16384 pixels
         int gridWidth=32;
         double scaleExponent=0.0;
-        double maxScaleExponent=0.0;
+        double maxScaleExponent=2.0;
         double minScaleExponent=-6.0;//Must be so gridWidth=(2^(-minScaleExponent-1))
 
 
@@ -140,7 +140,7 @@ int main() {
 
         std::vector<tile> tiles;
         std::vector<std::future<tile>> futureTiles;
-        std::vector<base> bases;
+        std::vector<city> cities;
 
         std::cout<<"Loading"<<std::endl;
         int zoomLvl=0;
@@ -151,7 +151,7 @@ int main() {
                     futureTiles.push_back( std::async(std::launch::async, [=, &processedAssets] {
                         try {
                             std::string fileName = "tile_"+std::to_string(zoomLvl)+"_"+std::to_string(y)+"_"+std::to_string(x)+".png";
-                            tile t =tile(fileName,tileSize*x*n, tileSize*y*n, tileSize*n, tileSize*n,1.0/(2*n) ,1.0/n );
+                            tile t =tile(fileName,tileSize*x*n, tileSize*y*n, tileSize*n, tileSize*n,1.0/(2*n) ,n==1 ? std::pow(2.0,maxScaleExponent): 1.0/n );
                             ++processedAssets;
                             return t;
                         }
@@ -171,7 +171,7 @@ int main() {
         std::vector<country> countries;
 
         //Load UI related stuff
-        texwrap baseTexture(fs::path("assets")/"base.png",renderer);
+        texwrap cityTexture(fs::path("assets")/"city.png",renderer);
         texwrap coreTexture(fs::path("assets")/"core.png",renderer);
 
 
@@ -206,14 +206,14 @@ int main() {
             }
         }
 
-        //Also load bases, this MUST happen after countries
+        //Also load cities, this MUST happen after countries
         //TODO, consider multithreading this
         {
-            jsonClient importer("bases.json");
+            jsonClient importer("cities.json");
             try {
-                importer.load(bases,countries);
+                importer.load(cities,countries);
 
-                //Count which countries have how many bases and cores
+                //Count which countries have how many cities and cores
                 std::vector<int> countriesCitiesOwners;
                 std::vector<int> countriesCitiesCores;
 
@@ -221,9 +221,9 @@ int main() {
                     countriesCitiesCores.push_back(0);
                     countriesCitiesOwners.push_back(0);
                 }
-                for (const base& base : bases) {
-                    countriesCitiesOwners[base.getOwner()]++;
-                    countriesCitiesCores[base.getCore()]++;
+                for (const city& city : cities) {
+                    countriesCitiesOwners[city.getOwner()]++;
+                    countriesCitiesCores[city.getCore()]++;
                 }
 
                 std::cout<<"Balance of power"<<std::endl;
@@ -233,7 +233,7 @@ int main() {
                 }
             }
             catch (std::exception& e) {
-                std::cout<<"Could not load bases: "<<e.what()<<std::endl;
+                std::cout<<"Could not load cities: "<<e.what()<<std::endl;
                 std::cout<<"Continuing with empty map"<<std::endl;
             }
         }
@@ -325,7 +325,7 @@ int main() {
             countries.clear();
 
             ballInWater.clear();
-            baseTexture.clear();
+            cityTexture.clear();
             coreTexture.clear();
             uiBackground.clear();
             uiLeftButtonTexture.clear();
@@ -375,12 +375,12 @@ int main() {
 
         int selectedCountry = 0;
         //By default, nothing is selected
-        int selectedBase = -1;
+        int selectedCity = -1;
 
 
         //Set up the UI
         uiContainer nothingSelectedContainer(uiContainer::RIGHT,0,uiBackground);
-        nothingSelectedContainer.addTextLine("Shift+Left click to add base, right click to select",renderer,font);
+        nothingSelectedContainer.addTextLine("Shift+Left click to add city, right click to select",renderer,font);
 
         std::shared_ptr<uiButton> decrementCountryButtonComponent=std::make_shared<uiButton>(uiLeftButtonTexture);
         std::shared_ptr<uiButton> incrementCountryButtonComponent=std::make_shared<uiButton>(uiRightButtonTexture);
@@ -397,59 +397,59 @@ int main() {
         }
 
         uiContainer editCityContainer(uiContainer::RIGHT,0,uiBackground);
-        editCityContainer.addTextLine("Selected base",renderer,font);
+        editCityContainer.addTextLine("Selected city",renderer,font);
         editCityContainer.addTextLine("Shift right-click neighbours",renderer,font);
-        std::shared_ptr<uiTextLine> selectedBaseNameComponent=std::make_shared<uiTextLine>("null",renderer,font);
-        std::shared_ptr<uiTextLine> selectedBaseProvinceNameComponent=std::make_shared<uiTextLine>("null",renderer,font);
+        std::shared_ptr<uiTextLine> selectedCityNameComponent=std::make_shared<uiTextLine>("null",renderer,font);
+        std::shared_ptr<uiTextLine> selectedCityProvinceNameComponent=std::make_shared<uiTextLine>("null",renderer,font);
 
-        std::shared_ptr<uiButton> selectedBaseNameEditButtonComponent=std::make_shared<uiButton>(uiEditButtonTexture);
-        std::shared_ptr<uiButton> selectedBaseProvinceNameEditButtonComponent=std::make_shared<uiButton>(uiEditButtonTexture);
+        std::shared_ptr<uiButton> selectedCityNameEditButtonComponent=std::make_shared<uiButton>(uiEditButtonTexture);
+        std::shared_ptr<uiButton> selectedCityProvinceNameEditButtonComponent=std::make_shared<uiButton>(uiEditButtonTexture);
 
-        std::shared_ptr<uiTextLine> selectedBaseProvinceIncomeEurosComponent=std::make_shared<uiTextLine>("null",renderer,font);
+        std::shared_ptr<uiTextLine> selectedCityProvinceIncomeEurosComponent=std::make_shared<uiTextLine>("null",renderer,font);
 
 
-        std::shared_ptr<uiButton> selectedBaseDecrementOwnerButtonComponent=std::make_shared<uiButton>(uiLeftButtonTexture);
-        std::shared_ptr<uiTexture> selectedBaseOwnerFlagComponent=std::make_shared<uiTexture>(countries[selectedCountry].getFlag());
-        std::shared_ptr<uiTextLine> selectedBaseOwnerNameComponent=std::make_shared<uiTextLine>("null",renderer,font);
-        std::shared_ptr<uiButton> selectedBaseIncrementOwnerButtonComponent=std::make_shared<uiButton>(uiRightButtonTexture);
+        std::shared_ptr<uiButton> selectedCityDecrementOwnerButtonComponent=std::make_shared<uiButton>(uiLeftButtonTexture);
+        std::shared_ptr<uiTexture> selectedCityOwnerFlagComponent=std::make_shared<uiTexture>(countries[selectedCountry].getFlag());
+        std::shared_ptr<uiTextLine> selectedCityOwnerNameComponent=std::make_shared<uiTextLine>("null",renderer,font);
+        std::shared_ptr<uiButton> selectedCityIncrementOwnerButtonComponent=std::make_shared<uiButton>(uiRightButtonTexture);
 
-        std::shared_ptr<uiButton> selectedBaseDecrementCoreButtonComponent=std::make_shared<uiButton>(uiLeftButtonTexture);
-        std::shared_ptr<uiTexture> selectedBaseCoreFlagComponent=std::make_shared<uiTexture>(countries[selectedCountry].getFlag());
-        std::shared_ptr<uiTextLine> selectedBaseCoreNameComponent=std::make_shared<uiTextLine>("null",renderer,font);
-        std::shared_ptr<uiButton> selectedBaseIncrementCoreButtonComponent=std::make_shared<uiButton>(uiRightButtonTexture);
+        std::shared_ptr<uiButton> selectedCityDecrementCoreButtonComponent=std::make_shared<uiButton>(uiLeftButtonTexture);
+        std::shared_ptr<uiTexture> selectedCityCoreFlagComponent=std::make_shared<uiTexture>(countries[selectedCountry].getFlag());
+        std::shared_ptr<uiTextLine> selectedCityCoreNameComponent=std::make_shared<uiTextLine>("null",renderer,font);
+        std::shared_ptr<uiButton> selectedCityIncrementCoreButtonComponent=std::make_shared<uiButton>(uiRightButtonTexture);
 
 
         {
-            std::shared_ptr<uiComponent> baseNameIs = std::make_shared<uiTextLine>("Base name: ",renderer,font);
-            auto baseNameLine=std::make_shared<uiListLine>(
+            std::shared_ptr<uiComponent> cityNameIs = std::make_shared<uiTextLine>("City name: ",renderer,font);
+            auto cityNameLine=std::make_shared<uiListLine>(
             std::vector<std::shared_ptr<uiComponent>>
-            {baseNameIs,selectedBaseNameComponent,selectedBaseNameEditButtonComponent});
-            editCityContainer.addComponent(baseNameLine);
+            {cityNameIs,selectedCityNameComponent,selectedCityNameEditButtonComponent});
+            editCityContainer.addComponent(cityNameLine);
 
             std::shared_ptr<uiComponent> provinceNameIs = std::make_shared<uiTextLine>("Province name: ",renderer,font);
             auto provinceNameLine=std::make_shared<uiListLine>(
             std::vector<std::shared_ptr<uiComponent>>
-            {provinceNameIs,selectedBaseProvinceNameComponent,selectedBaseProvinceNameEditButtonComponent});
+            {provinceNameIs,selectedCityProvinceNameComponent,selectedCityProvinceNameEditButtonComponent});
             editCityContainer.addComponent(provinceNameLine);
 
             std::shared_ptr<uiComponent> provinceIncome=std::make_shared<uiTextLine>("Province income: ",renderer,font);
             std::shared_ptr<uiComponent> euroTextureComponent=std::make_shared<uiTexture>(euroTexture);
             auto provinceIncomeLine=std::make_shared<uiListLine>(
             std::vector<std::shared_ptr<uiComponent>>
-            {provinceIncome,euroTextureComponent,selectedBaseProvinceIncomeEurosComponent});
+            {provinceIncome,euroTextureComponent,selectedCityProvinceIncomeEurosComponent});
             editCityContainer.addComponent(provinceIncomeLine);
 
 
             std::shared_ptr<uiComponent> ownerIs=std::make_shared<uiTextLine>("Owner: ",renderer,font);
             auto ownerIsLineComponent=std::make_shared<uiListLine>(
             std::vector<std::shared_ptr<uiComponent>>
-            {ownerIs,selectedBaseDecrementOwnerButtonComponent, selectedBaseOwnerFlagComponent,selectedBaseOwnerNameComponent,selectedBaseIncrementOwnerButtonComponent});
+            {ownerIs,selectedCityDecrementOwnerButtonComponent, selectedCityOwnerFlagComponent,selectedCityOwnerNameComponent,selectedCityIncrementOwnerButtonComponent});
             editCityContainer.addComponent(ownerIsLineComponent);
 
             std::shared_ptr<uiComponent> coreIs=std::make_shared<uiTextLine>("Core: ",renderer,font);
             auto coreIsLineComponent=std::make_shared<uiListLine>(
             std::vector<std::shared_ptr<uiComponent>>
-            {coreIs,selectedBaseDecrementCoreButtonComponent,selectedBaseCoreFlagComponent,selectedBaseCoreNameComponent,selectedBaseIncrementCoreButtonComponent});
+            {coreIs,selectedCityDecrementCoreButtonComponent,selectedCityCoreFlagComponent,selectedCityCoreNameComponent,selectedCityIncrementCoreButtonComponent});
             editCityContainer.addComponent(coreIsLineComponent);
 
         }
@@ -475,6 +475,9 @@ int main() {
 
         bool sPressed=false;
         bool prevSPressed=false;
+
+        bool vPressed=false;
+        bool prevVPressed=false;
 
         bool rightMouseDown=false;
         bool prevRightMouseDown=false;
@@ -603,6 +606,9 @@ int main() {
                     if (event.key.keysym.sym == SDLK_s) {
                         sPressed=true;
                     }
+                    if (event.key.keysym.sym == SDLK_v) {
+                        vPressed=true;
+                    }
                     if (event.key.keysym.sym == SDLK_RETURN) {
                         enterPressed=true;
                     }
@@ -632,6 +638,9 @@ int main() {
                     if (event.key.keysym.sym == SDLK_s) {
                         sPressed=false;
                     }
+                    if (event.key.keysym.sym == SDLK_v) {
+                        vPressed=false;
+                    }
                     if (event.key.keysym.sym == SDLK_RETURN) {
                         enterPressed=false;
                     }
@@ -641,15 +650,15 @@ int main() {
                 }
                 if (isTyping && event.type == SDL_TEXTINPUT) {
                     typingInput+=event.text.text;
-                    if (selectedBase>=0 && selectedBase<bases.size()) {
+                    if (selectedCity>=0 && selectedCity<cities.size()) {
                         switch (currentTypingTarget) {
                             case BASE_NAME:
-                                bases[selectedBase].setName(typingInput);
-                                selectedBaseNameComponent->setText(typingInput,renderer,font);
+                                cities[selectedCity].setName(typingInput);
+                                selectedCityNameComponent->setText(typingInput+" ("+std::to_string(selectedCity)+")",renderer,font);
                                 break;
                             case PROVINCE_NAME:
-                                bases[selectedBase].setProvinceName(typingInput);
-                                selectedBaseProvinceNameComponent->setText(typingInput,renderer,font);
+                                cities[selectedCity].setProvinceName(typingInput);
+                                selectedCityProvinceNameComponent->setText(typingInput,renderer,font);
                                 break;
                         }
                     }
@@ -665,6 +674,29 @@ int main() {
                 ctrlPressed=true;
             else
                 ctrlPressed=false;
+
+
+            if (ctrlPressed && vPressed && !prevVPressed && isTyping) {
+                char* clipboardText = SDL_GetClipboardText();
+
+                std::string clipboardString(clipboardText);
+                typingInput+=clipboardString;
+                if (selectedCity>=0 && selectedCity<cities.size()) {
+                    switch (currentTypingTarget) {
+                        case BASE_NAME:
+                            cities[selectedCity].setName(typingInput);
+                            selectedCityNameComponent->setText(typingInput+" ("+std::to_string(selectedCity)+")",renderer,font);
+                            break;
+                        case PROVINCE_NAME:
+                            cities[selectedCity].setProvinceName(typingInput);
+                            selectedCityProvinceNameComponent->setText(typingInput,renderer,font);
+                            break;
+                    }
+                }
+                if (clipboardText) {
+                    SDL_free(clipboardText);
+                }
+            }
 
 
             if (leftPressed && !isTyping) {
@@ -753,37 +785,37 @@ int main() {
                 longitudeLatitudeText=texwrap(longitudeLatitudeString,renderer,font);
             }
 
-            //Save bases
+            //Save cities
             if (ctrlPressed && sPressed && !prevSPressed && !isTyping) {
                 std::cout<<"Saving"<<std::endl;
-                jsonClient exporter("bases.json");
-                exporter.save(bases,countries);
+                jsonClient exporter("cities.json");
+                exporter.save(cities,countries);
             }
 
-            //Add bases or neighbours
+            //Add cities or neighbours
             if (currentMode==ADDBASE) {
                 if (leftMouseDown && !prevLeftMouseDown && shiftPressed) {
                     if (watermap.getValue(mouseXWorld,mouseYWorld) < 128)
-                        bases.emplace_back(selectedCountry,bases.size(),"City "+std::to_string(bases.size()),"Province "+std::to_string(bases.size()),mouseXWorld,mouseYWorld);
+                        cities.emplace_back(selectedCountry,cities.size(),"City "+std::to_string(cities.size()),"Province "+std::to_string(cities.size()),mouseXWorld,mouseYWorld);
                 }
                 else if (rightMouseDown && !prevRightMouseDown) {
-                    for (int i = 0; i < bases.size(); ++i) {
-                        const auto& base = bases[i];
-                        if (base.isSelected(baseTexture,mouseXPx,mouseYPx,screenMinX, screenMinY, scale)) {
+                    for (int i = 0; i < cities.size(); ++i) {
+                        const auto& city = cities[i];
+                        if (city.isSelected(coreTexture,mouseXPx,mouseYPx,screenMinX, screenMinY, scale)) {
                             currentMode=EDITBASE;
-                            selectedBase=i;
+                            selectedCity=i;
                             //Update displayed stats
 
 
-                            selectedBaseNameComponent->setText(base.getName(),renderer,font);
-                            selectedBaseProvinceNameComponent->setText(base.getProvinceName(),renderer,font);
+                            selectedCityNameComponent->setText(city.getName()+" ("+std::to_string(city.getId())+")",renderer,font);
+                            selectedCityProvinceNameComponent->setText(city.getProvinceName(),renderer,font);
 
 
-                            selectedBaseProvinceIncomeEurosComponent->setText(std::to_string(base.getIncome()),renderer,font);
-                            selectedBaseOwnerFlagComponent->setTexture(countries[base.getOwner()].getFlag());
-                            selectedBaseCoreFlagComponent->setTexture(countries[base.getCore()].getFlag());
-                            selectedBaseOwnerNameComponent->setText(countries[base.getOwner()].getName(),renderer,font);
-                            selectedBaseCoreNameComponent->setText(countries[base.getCore()].getName(),renderer,font);
+                            selectedCityProvinceIncomeEurosComponent->setText(std::to_string(city.getIncome()),renderer,font);
+                            selectedCityOwnerFlagComponent->setTexture(countries[city.getOwner()].getFlag());
+                            selectedCityCoreFlagComponent->setTexture(countries[city.getCore()].getFlag());
+                            selectedCityOwnerNameComponent->setText(countries[city.getOwner()].getName(),renderer,font);
+                            selectedCityCoreNameComponent->setText(countries[city.getCore()].getName(),renderer,font);
 
                             break;
                         }
@@ -791,21 +823,23 @@ int main() {
                 }
             }
             else if (currentMode==EDITBASE) {
-                //Fail-safe, unselect if selected base is out of range
-                if (selectedBase<0 || selectedBase>=bases.size()) {
+                //Fail-safe, unselect if selected city is out of range
+                if (selectedCity<0 || selectedCity>=cities.size()) {
                     //Either way, deselect
                     currentMode=ADDBASE;
-                    selectedBase=-1;
+                    selectedCity=-1;
                 }
-                //Shift + right-click existing base to add neighbour
+                //Shift + right-click existing city to add neighbour
                 else if (rightMouseDown && !prevRightMouseDown && shiftPressed) {
 
-                    for (int i = 0; i < bases.size(); ++i) {
-                        auto& base = bases[i];
-                        if (i!=selectedBase && base.isSelected(baseTexture,mouseXPx,mouseYPx,screenMinX, screenMinY, scale)) {
-                            base.addNeighbour(selectedBase);
-                            bases[selectedBase].addNeighbour(i);
-                            break;
+                    for (int i = 0; i < cities.size(); ++i) {
+                        auto& city = cities[i];
+                        if (city.isSelected(coreTexture,mouseXPx,mouseYPx,screenMinX, screenMinY, scale)) {
+                            if (i!=selectedCity) {
+                                city.addNeighbour(selectedCity);
+                                cities[selectedCity].addNeighbour(i);
+                                break;
+                            }
                         }
                     }
 
@@ -813,12 +847,12 @@ int main() {
 
                     //Either way, deselect
                     currentMode=ADDBASE;
-                    selectedBase=-1;
+                    selectedCity=-1;
                 }
                 //Click anywhere outside the editor window to cancel
                 else if ( ((leftMouseDown && !prevLeftMouseDown) || (rightMouseDown && !prevRightMouseDown) ) && !editCityContainer.getIsMouseOver() ) {
                     currentMode=ADDBASE;
-                    selectedBase=-1;
+                    selectedCity=-1;
                 }
 
             }
@@ -866,46 +900,46 @@ int main() {
             }
             else if (currentMode==EDITBASE) {
                 editCityContainer.update(mouseXPx,mouseYPx,windowWidthPx,windowHeightPx,leftMouseDown && !prevLeftMouseDown,rightMouseDown && !prevRightMouseDown);
-                if (selectedBase>=0 && selectedBase<bases.size()) {
-                    if (selectedBaseNameEditButtonComponent->getIsClicked()) {
+                if (selectedCity>=0 && selectedCity<cities.size()) {
+                    if (selectedCityNameEditButtonComponent->getIsClicked()) {
                         currentTypingTarget=BASE_NAME;
                         isTyping=true;
                         typingInput="";
-                        bases[selectedBase].setName(typingInput);
-                        selectedBaseNameComponent->setText(typingInput,renderer,font);
+                        cities[selectedCity].setName(typingInput);
+                        selectedCityNameComponent->setText(typingInput+" ("+std::to_string(selectedCity)+")",renderer,font);
                     }
-                    else if (selectedBaseProvinceNameEditButtonComponent->getIsClicked()) {
+                    else if (selectedCityProvinceNameEditButtonComponent->getIsClicked()) {
                         currentTypingTarget=PROVINCE_NAME;
                         isTyping=true;
                         typingInput="";
-                        bases[selectedBase].setProvinceName(typingInput);
-                        selectedBaseProvinceNameComponent->setText(typingInput,renderer,font);
+                        cities[selectedCity].setProvinceName(typingInput);
+                        selectedCityProvinceNameComponent->setText(typingInput,renderer,font);
                     }
-                    else if (selectedBaseDecrementOwnerButtonComponent->getIsClicked()) {
-                        if (bases[selectedBase].getOwner()==0)
-                            bases[selectedBase].setOwner(countries.size()-1);
+                    else if (selectedCityDecrementOwnerButtonComponent->getIsClicked()) {
+                        if (cities[selectedCity].getOwner()==0)
+                            cities[selectedCity].setOwner(countries.size()-1);
                         else
-                            bases[selectedBase].setOwner(bases[selectedBase].getOwner()-1);
-                        selectedBaseOwnerFlagComponent->setTexture(countries[bases[selectedBase].getOwner()].getFlag());
-                        selectedBaseOwnerNameComponent->setText(countries[bases[selectedBase].getOwner()].getName(),renderer,font);
+                            cities[selectedCity].setOwner(cities[selectedCity].getOwner()-1);
+                        selectedCityOwnerFlagComponent->setTexture(countries[cities[selectedCity].getOwner()].getFlag());
+                        selectedCityOwnerNameComponent->setText(countries[cities[selectedCity].getOwner()].getName(),renderer,font);
                     }
-                    else if (selectedBaseIncrementOwnerButtonComponent->getIsClicked()) {
-                        bases[selectedBase].setOwner((bases[selectedBase].getOwner()+1)%countries.size());
-                        selectedBaseOwnerFlagComponent->setTexture(countries[bases[selectedBase].getOwner()].getFlag());
-                        selectedBaseOwnerNameComponent->setText(countries[bases[selectedBase].getOwner()].getName(),renderer,font);
+                    else if (selectedCityIncrementOwnerButtonComponent->getIsClicked()) {
+                        cities[selectedCity].setOwner((cities[selectedCity].getOwner()+1)%countries.size());
+                        selectedCityOwnerFlagComponent->setTexture(countries[cities[selectedCity].getOwner()].getFlag());
+                        selectedCityOwnerNameComponent->setText(countries[cities[selectedCity].getOwner()].getName(),renderer,font);
                     }
-                    else if (selectedBaseDecrementCoreButtonComponent->getIsClicked()) {
-                        if (bases[selectedBase].getCore()==0)
-                            bases[selectedBase].setCore(countries.size()-1);
+                    else if (selectedCityDecrementCoreButtonComponent->getIsClicked()) {
+                        if (cities[selectedCity].getCore()==0)
+                            cities[selectedCity].setCore(countries.size()-1);
                         else
-                            bases[selectedBase].setCore(bases[selectedBase].getCore()-1);
-                        selectedBaseCoreFlagComponent->setTexture(countries[bases[selectedBase].getCore()].getFlag());
-                        selectedBaseCoreNameComponent->setText(countries[bases[selectedBase].getCore()].getName(),renderer,font);
+                            cities[selectedCity].setCore(cities[selectedCity].getCore()-1);
+                        selectedCityCoreFlagComponent->setTexture(countries[cities[selectedCity].getCore()].getFlag());
+                        selectedCityCoreNameComponent->setText(countries[cities[selectedCity].getCore()].getName(),renderer,font);
                     }
-                    else if (selectedBaseIncrementCoreButtonComponent->getIsClicked()) {
-                        bases[selectedBase].setCore((bases[selectedBase].getCore()+1)%countries.size());
-                        selectedBaseCoreFlagComponent->setTexture(countries[bases[selectedBase].getCore()].getFlag());
-                        selectedBaseCoreNameComponent->setText(countries[bases[selectedBase].getCore()].getName(),renderer,font);
+                    else if (selectedCityIncrementCoreButtonComponent->getIsClicked()) {
+                        cities[selectedCity].setCore((cities[selectedCity].getCore()+1)%countries.size());
+                        selectedCityCoreFlagComponent->setTexture(countries[cities[selectedCity].getCore()].getFlag());
+                        selectedCityCoreNameComponent->setText(countries[cities[selectedCity].getCore()].getName(),renderer,font);
                     }
                 }
             }
@@ -918,8 +952,8 @@ int main() {
                 tile.draw(screenMinX,screenMinY,scale,renderer);
             }
 
-            for (const base& base : bases) {
-                base.display(baseTexture,coreTexture,bases,countries,screenMinX,screenMinY,scale,renderer);
+            for (const city& city : cities) {
+                city.display(cityTexture,coreTexture,cities,countries,screenMinX,screenMinY,windowWidthPx,windowHeightPx,scale,renderer);
             }
 
 
@@ -942,6 +976,7 @@ int main() {
             prevEnterPressed=enterPressed;
             prevEscapePressed=escapePressed;
             prevSPressed=sPressed;
+            prevVPressed=vPressed;
         }
 
         std::cout<<"Freeing tiles"<<std::endl;
@@ -952,7 +987,7 @@ int main() {
 
         std::cout<<"Clearing textures"<<std::endl;
         ballInWater.clear();
-        baseTexture.clear();
+        cityTexture.clear();
         coreTexture.clear();
         uiBackground.clear();
         uiLeftButtonTexture.clear();

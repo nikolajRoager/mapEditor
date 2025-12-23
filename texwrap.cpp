@@ -95,12 +95,15 @@ void texwrap::render(double x, double y, Uint8 r, Uint8 g, Uint8 b, Uint8 a, SDL
         renderQuad.w *= scale;
         renderQuad.h *= scale;
 
-        SDL_Rect srect = { w*(int)frame, 0, w, height };
 
         if (centerX)
             renderQuad.x -= renderQuad.w/2;
         if (belowY)
             renderQuad.y -= renderQuad.h;
+
+        SDL_Rect srect = { w*(int)frame, 0, w, height };
+
+
 
         //Render to screen
         SDL_SetTextureColorMod(tex, r,g,b);

@@ -1,0 +1,3 @@
+name Andorra
+genitive Andorran
+colour #D50032

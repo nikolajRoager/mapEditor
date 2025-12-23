@@ -7,7 +7,7 @@
 
 #include <filesystem>
 
-#include "base.h"
+#include "city.h"
 
 namespace fs = std::filesystem;
 #include"include/json.hpp"
@@ -17,8 +17,8 @@ class jsonClient {
 public:
 
     explicit jsonClient(fs::path path);
-    void save(const std::vector<base>& bases,const std::vector<country>& countries);
-    void load(std::vector<base>& bases,const std::vector<country>& countries);
+    void save(const std::vector<city>& bases,const std::vector<country>& countries);
+    void load(std::vector<city>& bases,const std::vector<country>& countries);
 private:
 
 

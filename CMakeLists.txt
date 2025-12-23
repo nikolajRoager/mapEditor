@@ -50,8 +50,8 @@ add_executable(MapEditor main.cpp
         countryball.h
         mapData.cpp
         mapData.h
-        base.cpp
-        base.h
+        city.cpp
+        city.h
         uiContainer.cpp
         uiContainer.h
         uiComponent.cpp

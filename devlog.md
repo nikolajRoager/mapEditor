@@ -95,7 +95,7 @@ Issues
 ------
 I need to multithread country loading, multithreading SDL texture loading is not possible, I need to seperate loading from finalization
 
-day 3.5 19-12-2025, workload 
+day 3.5 19-12-2025, workload 9 hours
 =============
 
 plan
@@ -124,6 +124,111 @@ On a further thought, I won't commit to the 100000 limit everywhere, I will adju
 
 Issues
 ------
-I need to multithread country loading, multithreading SDL texture loading is not possible, I need to seperate loading from finalization
+I need to multithread country loading, multithreading SDL texture loading is not possible, I need to separate loading from finalization
 
 Fix Turkey missing ball
+
+Fix France wrong colour
+
+Only display city textures when on screen
+
+day 4.5 20-12-2025, workload 9 hours
+=============
+
+Summary
+-----
+I forgot this log on the day, I basically spent the entire day adding cities in the Maghreb and middle east.
+
+day 5.5 21-12-2025,  Workload 11 hours
+=======
+
+plan
+-----
+Add the bases for the following very ambitious list of countries: DONE, that took like forever
+* France (Done)
+* Germany (Done)
+* Belgium (Done)
+* Netherlands (Done)
+* Luxembourg (that one should be fast) (Done)
+* Italy (Done)
+* Austria (Done)
+* Slovenia (Done)
+* Czechia (Done)
+* Slovakia (Done)
+* Hungary (Done)
+* Croatia (Done)
+* Serbia (Done)
+* Bosnia and Herzegovina (Done)
+* Montenegro (Done)
+* Kosovo (Done)
+* Albania (Done)
+* North Macedonia (Done)
+
+Fix missing countryball for Türkiye (Done)
+
+Fix wrong colour for Bosnia and hzg., kosovo, austria, serbia (should be white or dark blue) (Done)
+
+Add flags to the bases themself (Done, I don't know if it is better)
+
+Work
+----
+I had a lot of time to work, now when the holiday has begun, so I worked a lot
+
+Issues
+------
+I need to multithread country loading, multithreading SDL texture loading is not possible, I need to separate loading from finalization
+
+Only display city textures when on screen
+
+day 6.5 21-12-2025,  Workload 12 hours
+=======
+
+Plan
+----
+
+Add the flag and countryball for andorra
+
+Fix Colour of Finland, and maybe norway or Estonia
+
+Add the bases for the following very ambitious list of countries:  DONE
+* Poland Done
+* Lithuania Done
+* Latvia Done
+* Estonia Done
+* Romania Done
+* Bulgaria Done
+* Ukraine Done
+* Turkey Done
+* Iraq Done
+* Georgia Done
+* Norway Done
+* Sweden Done
+* Finland Done
+* Andorra Done
+* Belarus Done
+* Russia DONE DONE DONE DONE DONE ... DONE
+
+Work
+-----
+I added cities all day, it was terrible, but it is done, I am actually truly fully done with adding cities.
+
+Issues
+------
+I need to multithread country loading, multithreading SDL texture loading is not possible, I need to separate loading from finalization
+
+Only display city textures when on screen
+
+day 7.5 21-12-2025
+=======
+
+Plan
+----
+Rename bases to cities (Done)
+
+Allow zooming further in, without scaling up the city texture (Done)
+
+record a video on: the project, the progress
+
+Prepare thorough plan for the game (for the video)
+
+Start working on neighbours and maybe implement borders

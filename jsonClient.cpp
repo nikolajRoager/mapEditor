@@ -14,7 +14,7 @@ jsonClient::jsonClient(fs::path path) {
     jsonFilePath = path;
 }
 
-void jsonClient::save(const std::vector<base> &bases,const std::vector<country>& countries) {
+void jsonClient::save(const std::vector<city> &bases,const std::vector<country>& countries) {
     nlohmann::json result = nlohmann::json::array();
 
     for (const auto& base : bases) {
@@ -75,7 +75,7 @@ void from_json(const nlohmann::json& j, loadableBase& b) {
 }
 
 
-void jsonClient::load(std::vector<base>& bases,const std::vector<country>& countries) {
+void jsonClient::load(std::vector<city>& bases,const std::vector<country>& countries) {
     std::ifstream file(jsonFilePath);
     if (!file.is_open()) {
         throw std::runtime_error("Can't open "+jsonFilePath.string());

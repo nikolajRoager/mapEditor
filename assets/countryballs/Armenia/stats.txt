@@ -1,0 +1,3 @@
+name Armenia
+genitive Armenian
+colour #0033A0

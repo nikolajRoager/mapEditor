@@ -29,19 +29,21 @@
     - No, Slava Ukraina
 
 * Should Belarus be depicted as independent
-    - Yes, Russia does not get cores on Belarus, Russia has enough cores already
+    - Yes, And russia does not get cores on Belarus, Russia has enough cores already
 
 * Should North-Cyprus be represented as a country, or a part of Türkiye, and should Cyprus have cores on North-Cyprus.
-    - Occupied and cored by Türkiye, the population of North Cyprus is Turkish
-    - Cyprus is not gaining a core on North Cyprus without a major genocide, which is NOT an in-game mechanic
+    - Occupied by Türkiye, cored by Cyprus
+    - Northern Cyprus is for all intents and purposes as part of Türkiye, not an independent country
+    - I am going with the De-Jure borders in this case
 
 * Should Türkiye Iraq and Syria cores on their Kurdish provinces?
     - No, keeping them as non-cores is a good way of representing their special autonomy
 
 * What country should be the "owner" of the provinces Gaza? or the provinces in the West Bank? (there must be exactly one owner for gameplay reasons) and what countries should have cores there?
-    - Israel occupies the West Bank but do not core it, No other cores, it has been a very long time since it was Syrian
-    - GAZA is TOO SMALL to be depicted in game
-    - The Golan heights are not depicted in game
+    - Israel controlled the West Bank but do not core it
+    - Gaza is owned and controlled by Palestine, since Israel does not occupy 100% of it
+    - The Golan heights is a core of Syria but controlled by Israel
+    - East and west Jerusalem are represented as two different bases
 
 * Should Palestine core the rest of Israel
     - NO!
